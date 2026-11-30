@@ -69,11 +69,18 @@ public:
     uint32_t		m_dwGTAId;
 
 	void InstantRotate(float x, float y, float z);
+	void RefreshCustomModel(int32_t serverModelId);
 
 private:
 	RwMatrix	m_Matrix;
 	CVector		m_vecRotation;
+	CVector		m_vecInitialPos;
+	float		m_fDrawDistance;
 	int			m_iModel;
+	int32_t		m_iServerModel;
+	int32_t		m_MaterialModel[16];
+	char		m_szMaterialTxd[16][64];
+	char		m_szMaterialTex[16][64];
 
     float		m_fMoveSpeed;
 	bool		m_bNeedRotate;

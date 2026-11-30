@@ -27,6 +27,7 @@ public:
     bool onTouchEvent(int type, bool multi, int x, int y);
 
     void SnapshotProcess();
+    void RefreshCustomModel(int32_t serverModelId);
 
 private:
     void SendClick();

@@ -8,18 +8,32 @@ extern CGame* pGame;
 // 0.3.7
 CActor::CActor(int iSkin, float fX, float fY, float fZ, float fAngle)
 {
-    iSkin = CCustomModels::ResolvePedModelId(iSkin);
-    if (!IsValidPedModel(iSkin))
+    m_iServerSkin = iSkin;
+    m_fInitialAngle = fAngle;
+    m_bInvulnerable = false;
+    m_pPed = nullptr;
+    m_dwGTAId = 0;
+
+    int resolvedSkin = CCustomModels::ResolvePedModelId(iSkin);
+    if (!IsValidPedModel(resolvedSkin))
     {
-        iSkin = 0;
+        resolvedSkin = 0;
     }
 
-    if (!CStreaming::TryLoadModel(iSkin))
-        throw std::runtime_error("Model not loaded");
+    bool modelReady = CCustomModels::IsCustomSlot(resolvedSkin)
+        ? CCustomModels::EnsureSlotLoaded(resolvedSkin)
+        : CStreaming::TryLoadModel(resolvedSkin);
+    if (!modelReady)
+    {
+        resolvedSkin = 0;
+        if (!CStreaming::TryLoadModel(resolvedSkin))
+            return;
+    }
 
-    ScriptCommand(&create_actor, 5, iSkin, fX, fY, fZ, &m_dwGTAId);
+    ScriptCommand(&create_actor, 5, resolvedSkin, fX, fY, fZ, &m_dwGTAId);
 
     m_pPed = GamePool_Ped_GetAt(m_dwGTAId);
+    if (!m_pPed) return;
 
     ForceTargetRotation(fAngle);
     m_pPed->SetPosn(fX, fY, fZ);
@@ -29,17 +43,20 @@ CActor::CActor(int iSkin, float fX, float fY, float fZ, float fAngle)
 // 0.3.7
 CActor::~CActor()
 {
-    auto modelId = m_pPed->m_nModelIndex;
-
-    if (IsValidGamePed(m_pPed))
+    if (m_pPed)
     {
-        ((void (*)(CPedGTA*))(g_libGTASA + (VER_x32 ? 0x004CE6A0 + 1 : 0x5CDC64)))(m_pPed);
+        auto modelId = m_pPed->m_nModelIndex;
+
+        if (IsValidGamePed(m_pPed))
+        {
+            ((void (*)(CPedGTA*))(g_libGTASA + (VER_x32 ? 0x004CE6A0 + 1 : 0x5CDC64)))(m_pPed);
+        }
+
+        m_pPed = nullptr;
+        m_dwGTAId = 0;
+
+        CStreaming::RemoveModelIfNoRefs(modelId);
     }
-
-    m_pPed = nullptr;
-    m_dwGTAId = 0;
-
-    CStreaming::RemoveModelIfNoRefs(modelId);
 }
 void CActor::ForceTargetRotation(float fRotation)
 {
@@ -105,7 +122,45 @@ void CActor::ClearAnimation()
 // 0.3.7
 void CActor::SetFacingAngle(float fAngle)
 {
+	m_fInitialAngle = fAngle;
 	if (m_pPed && GamePool_Ped_GetAt(m_dwGTAId)) {
 		m_pPed->m_fAimingRotation = DegToRad(fAngle);
 	}
+}
+
+bool CActor::RefreshCustomModel(int32_t serverModelId)
+{
+	if (m_iServerSkin != serverModelId || !m_pPed)
+		return false;
+
+	int resolvedSkin = CCustomModels::ResolvePedModelId(m_iServerSkin);
+	if (!CCustomModels::IsCustomSlot(resolvedSkin) || m_pPed->m_nModelIndex == resolvedSkin)
+		return false;
+
+	if (!CCustomModels::EnsureSlotLoaded(resolvedSkin))
+		return false;
+
+	CVector pos = m_pPed->GetPosition();
+	float health = m_pPed->m_fHealth;
+	bool invuln = m_bInvulnerable;
+	auto oldModelId = m_pPed->m_nModelIndex;
+
+	if (IsValidGamePed(m_pPed))
+	{
+		((void (*)(CPedGTA*))(g_libGTASA + (VER_x32 ? 0x004CE6A0 + 1 : 0x5CDC64)))(m_pPed);
+	}
+	m_pPed = nullptr;
+	m_dwGTAId = 0;
+	CStreaming::RemoveModelIfNoRefs(oldModelId);
+
+	ScriptCommand(&create_actor, 5, resolvedSkin, pos.x, pos.y, pos.z, &m_dwGTAId);
+	m_pPed = GamePool_Ped_GetAt(m_dwGTAId);
+	if (!m_pPed) return false;
+
+	ForceTargetRotation(m_fInitialAngle);
+	m_pPed->SetPosn(pos.x, pos.y, pos.z);
+	SetHealth(health);
+	SetInvulnerable(invuln);
+	ScriptCommand(&set_actor_can_be_decapitated, m_dwGTAId, 0);
+	return true;
 }

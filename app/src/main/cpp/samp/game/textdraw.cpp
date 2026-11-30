@@ -3,6 +3,9 @@
 #include "util.h"
 #include "RW/RenderWare.h"
 #include "../gui/gui.h"
+#include "Models/ModelInfo.h"
+#include "../net/custommodels.h"
+#include <strings.h>
 
 extern UI* pUI;
 extern CSnapShotHelper* pSnapShotHelper;
@@ -51,11 +54,6 @@ CTextDraw::CTextDraw(TEXT_DRAW_TRANSMIT* pTextDrawTransmit, const char* szText)
     m_TextDrawData.iTextureSlot = -1;
     SetText(szText);
 
-    if (m_TextDrawData.dwStyle == 4) {
-        m_TextDrawData.iTextureSlot = GetFreeTextDrawTextureSlot();
-        LoadTexture();
-    }
-
     m_TextDrawData.bHasRectArea = false;
     m_rectArea.left = 0.0f;
     m_rectArea.right = 0.0f;
@@ -78,13 +76,16 @@ CTextDraw::~CTextDraw()
 uintptr_t LoadFromTxdSlot(const char* szSlot, const char* szTexture)
 {
     RwTexture* tex = nullptr;
-    if (strncmp(szSlot, "none", 5u))
+
+    // SA-MP 0.3.DL custom TextDraw sprites: "mdl-<modelId>:<textureName>"
+    if (szSlot && strncasecmp(szSlot, "mdl-", 4) == 0)
     {
-        /*uintptr_t v10 = ((int (*)(const char*))(g_libGTASA + 0x55BB85))(szSlot);
-        CallFunction<void>(g_libGTASA + 0x55BD6C + 1);
-        CallFunction<void>(g_libGTASA + 0x55BD6C + 1, v10, 0);
-        tex = CallFunction<RwTexture*>(g_libGTASA + 0x1B2558 + 1, szTexture, 0);
-        CallFunction<void>(g_libGTASA + 0x55BDA8 + 1);*/
+        tex = CCustomModels::FindCustomTexture(0, szSlot, szTexture);
+        if (tex)
+        {
+            FLog("0.3.DL: sprite %s loaded from %s", szTexture, szSlot);
+            return (uintptr_t)tex;
+        }
     }
 
     static char *texdb[9] = { "samp", "mobile", "txd", "menu", "gta3", "gta_int", "player", "playerhi", "cutscene" };
@@ -124,7 +125,11 @@ uintptr_t LoadFromTxdSlot(const char* szSlot, const char* szTexture)
         tex = (RwTexture*)CUtil::LoadTextureFromDB(szSlot, szTexture);
     }
 
-   FLog("%s loaded from %s", szTexture, szSlot);
+    if(!tex)
+    {
+        tex = CCustomModels::FindCustomTexture(0, szSlot, szTexture);
+    }
+
     return (uintptr_t)tex;
 }
 
@@ -277,9 +282,14 @@ void CTextDraw::SetText(const char* szText)
         m_szText[800] = 0;
     }
 
-    if (m_TextDrawData.dwStyle == 4 && m_TextDrawData.iTextureSlot >= 0 && m_TextDrawData.iTextureSlot < 200)
+    if (m_TextDrawData.dwStyle == 4)
     {
-        DestroyTextDrawTexture(m_TextDrawData.iTextureSlot);
+        if (m_TextDrawData.iTextureSlot >= 0 && m_TextDrawData.iTextureSlot < 200)
+        {
+            DestroyTextDrawTexture(m_TextDrawData.iTextureSlot);
+            m_TextDrawData.iTextureSlot = -1;
+        }
+        m_TextDrawData.iTextureSlot = GetFreeTextDrawTextureSlot();
         LoadTexture();
     }
 }
@@ -294,18 +304,69 @@ void CTextDraw::LoadTexture()
     char* szTexture = strchr(m_szText, ':');
     if (szTexture == nullptr) return;
 
-    if (strlen(m_szText) < 64 && strchr(m_szText, '\\') == nullptr && strchr(m_szText, '/') == nullptr)
+    size_t totalLen = strlen(m_szText);
+    if (totalLen < 128 && strchr(m_szText, '\\') == nullptr && strchr(m_szText, '/') == nullptr)
     {
-        strncpy(txdname, m_szText, (size_t)(szTexture - m_szText));
-        strcpy(texturename, ++szTexture);
+        size_t txdLen = static_cast<size_t>(szTexture - m_szText);
+        if (txdLen > 64) txdLen = 64;
+        strncpy(txdname, m_szText, txdLen);
+        txdname[txdLen] = '\0';
+
+        strncpy(texturename, szTexture + 1, 64);
+        texturename[64] = '\0';
 
         if (m_TextDrawData.iTextureSlot >= 0 && m_TextDrawData.iTextureSlot < 200)
             TextDrawTexture[m_TextDrawData.iTextureSlot] = ::LoadFromTxdSlot(txdname, texturename);
     }
 }
 
-#include "Models/ModelInfo.h"
-#include "../net/custommodels.h"
+void CTextDraw::RefreshCustomModel(int32_t serverModelId)
+{
+    if (m_TextDrawData.dwStyle == 4)
+    {
+        if (strncasecmp(m_szText, "mdl-", 4) == 0 && strchr(m_szText, ':') != nullptr)
+        {
+            const char* numStr = m_szText + 4;
+            if (*numStr == '-') ++numStr;
+            char* endPtr = nullptr;
+            long parsed = strtol(numStr, &endPtr, 10);
+            if (endPtr != numStr && parsed > 0 && parsed <= 30000 &&
+                (serverModelId == -static_cast<int32_t>(parsed) || serverModelId == static_cast<int32_t>(parsed)))
+            {
+                if (m_TextDrawData.iTextureSlot >= 0 && m_TextDrawData.iTextureSlot < 200)
+                {
+                    DestroyTextDrawTexture(m_TextDrawData.iTextureSlot);
+                    m_TextDrawData.iTextureSlot = -1;
+                }
+                m_TextDrawData.iTextureSlot = GetFreeTextDrawTextureSlot();
+                LoadTexture();
+            }
+        }
+        return;
+    }
+
+    if (m_TextDrawData.dwStyle == 5)
+    {
+        uint16_t rawId = m_TextDrawData.wModelID;
+        int32_t tdServerId = static_cast<int32_t>(rawId);
+        if (rawId < static_cast<uint16_t>(CCustomModels::MIN_CUSTOM_SKIN_ID) ||
+            rawId > static_cast<uint16_t>(CCustomModels::MAX_CUSTOM_SKIN_ID))
+        {
+            int16_t signedId = static_cast<int16_t>(rawId);
+            if (signedId < 0) tdServerId = static_cast<int32_t>(signedId);
+        }
+
+        if (tdServerId == serverModelId)
+        {
+            if (m_TextDrawData.iTextureSlot >= 0 && m_TextDrawData.iTextureSlot < 200)
+            {
+                DestroyTextDrawTexture(m_TextDrawData.iTextureSlot);
+            }
+            m_TextDrawData.iTextureSlot = -1;
+        }
+    }
+}
+
 void CTextDraw::SnapshotProcess()
 {
     if (m_TextDrawData.dwStyle != 5 || m_TextDrawData.iTextureSlot != -1) {

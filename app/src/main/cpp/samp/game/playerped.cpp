@@ -42,6 +42,7 @@ CPlayerPed::CPlayerPed()
 	m_stuffData.dwLastUpdateTick = 0;
 
 	m_bHaveBulletData = false;
+	m_iServerSkin = -1;
 }
 
 CPlayerPed::CPlayerPed(int iNum, int iSkin, float fX, float fY, float fZ, float fRotation)
@@ -54,6 +55,7 @@ CPlayerPed::CPlayerPed(int iNum, int iSkin, float fX, float fY, float fZ, float 
     m_dwGTAId = 0;
     m_dwArrow = 0;
     m_bHaveBulletData = false;
+    m_iServerSkin = -1;
 
     /*if (!ScriptCommand(&create_player, &iPlayerNum, fX, fY, fZ, &m_dwGTAId)) {
         FLog("Error: Failed to create player!");
@@ -512,6 +514,10 @@ bool IsPedModel(unsigned int iModelID)
 {
     if (CCustomModels::IsCustomPedModel(static_cast<int32_t>(iModelID)))
         return true;
+    if (pNetGame && pNetGame->Is03DL() &&
+        iModelID >= static_cast<unsigned int>(CCustomModels::MIN_CUSTOM_SKIN_ID) &&
+        iModelID <= static_cast<unsigned int>(CCustomModels::MAX_CUSTOM_SKIN_ID))
+        return true;
 
     if(iModelID >= TOTAL_DFF_MODEL_IDS) return false;
     auto dwModelArray = CModelInfo::ms_modelInfoPtrs;
@@ -525,6 +531,7 @@ bool IsPedModel(unsigned int iModelID)
 // 0.3.7
 void CPlayerPed::SetModelIndex(uint uiModel)
 {
+    m_iServerSkin = static_cast<int32_t>(uiModel);
     if(!GamePool_Ped_GetAt(m_dwGTAId)) return;
     uiModel = static_cast<uint>(CCustomModels::ResolvePedModelId(static_cast<int32_t>(uiModel)));
     if(!IsPedModel(uiModel))
@@ -2263,8 +2270,7 @@ void CPlayerPed::AttachObject(ATTACHED_OBJECT_INFO* pInfo, int iSlot)
 
     CVector vecPos = m_pPed->GetPosition();
     CVector vecRot{ 0.0f, 0.0f, 0.0f };
-    int iResolvedAttachModel = CCustomModels::ResolveObjectModelId(static_cast<int32_t>(pInfo->dwModelId));
-    attach.pObject = new CObject(iResolvedAttachModel, vecPos, vecRot, 200.0f, 1);
+    attach.pObject = new CObject(static_cast<int32_t>(pInfo->dwModelId), vecPos, vecRot, 200.0f, 1);
     if (attach.pObject && attach.pObject->m_pEntity)
         attach.pObject->m_pEntity->m_bUsesCollision = false;
 }
@@ -2392,9 +2398,29 @@ void CPlayerPed::ProcessAttach()
 
             pObject->m_pEntity->Add();
         }
-        else
+        else if (pObject && pObject->m_pEntity)
         {
             pObject->m_pEntity->SetPosn(0.0f, 0.0f, 0.0f);
+        }
+    }
+}
+
+void CPlayerPed::RefreshCustomModel(int32_t serverModelId)
+{
+    if (m_iServerSkin == serverModelId && m_pPed)
+    {
+        int32_t resolved = CCustomModels::ResolvePedModelId(m_iServerSkin);
+        if (CCustomModels::IsCustomSlot(resolved) && m_pPed->m_nModelIndex != resolved)
+        {
+            SetModelIndex(static_cast<uint>(m_iServerSkin));
+        }
+    }
+
+    for (auto& kv : m_aAttachedObject)
+    {
+        if (kv.second.pObject)
+        {
+            kv.second.pObject->RefreshCustomModel(serverModelId);
         }
     }
 }

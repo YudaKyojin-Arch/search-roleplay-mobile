@@ -1,14 +1,15 @@
 {
   "schema_version": 1,
   "apk": {
-    "version": "1.0.15",
-    "version_code": 115,
+    "version": "1.0.16",
+    "version_code": 116,
     "mandatory": true,
     "download_url": "https://github.com/Reyhanzz/search-roleplay-mobile/releases/latest/download/SearchRoleplayMobile.apk",
     "sha256": "",
     "changelog": [
-      "Fixed 0.3.DL custom skins with non-default IFP animation blocks (e.g. base=274 medic.ifp, 9 skins 21181-21189) failing ConvertBufferToObject: now synchronously preloads the required IFP via priority streaming before loading the DFF, achieving 205/205 custom models loaded",
-      "Set group-writable permissions (0775/0664) on SAMP/cache and server cache directories so files can also be managed cleanly over USB/ADB"
+      "Complete 0.3.DL compatibility upgrade: hot-refresh custom objects, skins, actors, pickups, and TextDraw sprites/previews (mdl-<id>:<tex>) as soon as models finish loading; DXT2/DXT4/D3D9 texture fallback; HTTP download URL space-encoding with 4-thread pool",
+      "Fixed multi-material ScrCreateObject parsing, negative 0.3.DL material model IDs, ABGR object material color tinting, and shared RpMaterial save/restore around CObject::Render to prevent color/texture bleed and texture use-after-free",
+      "Fixed TextDraw sprite double-slot texture leak, vanilla object streaming flag pinning, and guarded custom TXD lookups against bulk decoding all TXDs on 2 GB RAM devices"
     ]
   },
   "remote_config": {

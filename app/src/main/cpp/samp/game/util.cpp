@@ -1965,6 +1965,10 @@ bool IsValidPedModel(uint modelID)
 {
     if (CCustomModels::IsCustomPedModel(static_cast<int32_t>(modelID)))
         return true;
+    if (pNetGame && pNetGame->Is03DL() &&
+        modelID >= static_cast<uint>(CCustomModels::MIN_CUSTOM_SKIN_ID) &&
+        modelID <= static_cast<uint>(CCustomModels::MAX_CUSTOM_SKIN_ID))
+        return true;
 
     if (modelID >= TOTAL_DFF_MODEL_IDS) return false;
     auto dwModelArray = CModelInfo::ms_modelInfoPtrs;
@@ -2813,19 +2817,31 @@ bool IsGameEntityArePlaceable(CEntityGTA *pEntity)
     return false;
 }
 
+static inline void ApplyMaterialColorAbgr(RpMaterial* mat, uint32_t abgr)
+{
+    // SA-MP / open.mp SetObjectMaterial and CreateObject transmit material colour as wire ABGR (0xAABBGGRR).
+    mat->color.red   = static_cast<RwUInt8>(abgr & 0xFFu);
+    mat->color.green = static_cast<RwUInt8>((abgr >> 8) & 0xFFu);
+    mat->color.blue  = static_cast<RwUInt8>((abgr >> 16) & 0xFFu);
+    mat->color.alpha = static_cast<RwUInt8>((abgr >> 24) & 0xFFu);
+}
+
 RpAtomic* ObjectMaterialCallBack(RpAtomic* rpAtomic, CObject* pObject)
 {
-    if(!pObject) return rpAtomic;
+    if(!rpAtomic || rpAtomic->object.object.type != 1 || !rpAtomic->geometry || !pObject) return rpAtomic;
     int iTotalEntries = rpAtomic->geometry->matList.numMaterials;
     if (iTotalEntries > 16) iTotalEntries = 16; // fix fucking bug :|
     for (int i = 0; i < iTotalEntries; i++)
     {
-        if(pObject->m_MaterialTexture[i])
-            rpAtomic->geometry->matList.materials[i]->texture = (RwTexture*)pObject->m_MaterialTexture[i];
-            /*material->color.red = pObject->m_dwMaterialColor[i]->red;
-            material->color.green = pObject->m_dwMaterialColor[i]->green;
-            material->color.blue = pObject->m_dwMaterialColor[i]->blue;
-            material->color.alpha = pObject->m_dwMaterialColor[i]->alpha;*/
+        RpMaterial* mat = rpAtomic->geometry->matList.materials[i];
+        if (!mat) continue;
+        if (pObject->m_iMaterialType[i] == MATERIAL_TYPE_MATERIAL)
+        {
+            if (pObject->m_MaterialTexture[i])
+                mat->texture = (RwTexture*)pObject->m_MaterialTexture[i];
+            if (pObject->m_dwMaterialColor[i] != 0)
+                ApplyMaterialColorAbgr(mat, pObject->m_dwMaterialColor[i]);
+        }
     }
 
     return rpAtomic;
@@ -2833,19 +2849,80 @@ RpAtomic* ObjectMaterialCallBack(RpAtomic* rpAtomic, CObject* pObject)
 
 RpAtomic* ObjectMaterialTextCallBack(RpAtomic* rpAtomic, CObject* pObject)
 {
-    if(!pObject->m_MaterialTextTexture || rpAtomic->object.object.type != 1) return rpAtomic;
+    if(!rpAtomic || rpAtomic->object.object.type != 1 || !rpAtomic->geometry || !pObject) return rpAtomic;
 
     int iTotalEntries = rpAtomic->geometry->matList.numMaterials;
     if (iTotalEntries > 16) iTotalEntries = 16; // fix fucking bug :|
     for (int i = 0; i < iTotalEntries; i++)
     {
-        if(pObject->m_MaterialTextTexture[i])
+        RpMaterial* mat = rpAtomic->geometry->matList.materials[i];
+        if (mat && pObject->m_MaterialTextTexture[i])
         {
-            rpAtomic->geometry->matList.materials[i]->texture = (RwTexture*)pObject->m_MaterialTextTexture[i];
+            mat->texture = (RwTexture*)pObject->m_MaterialTextTexture[i];
         }
     }
 
     return rpAtomic;
+}
+
+RpAtomic* ObjectMaterialApplyCallBack(RpAtomic* rpAtomic, ObjectMaterialSaveState* pState)
+{
+    if (!rpAtomic || rpAtomic->object.object.type != 1 || !rpAtomic->geometry || !pState || !pState->pObject)
+        return rpAtomic;
+
+    CObject* pObject = pState->pObject;
+    int iTotalEntries = rpAtomic->geometry->matList.numMaterials;
+    if (iTotalEntries > 16) iTotalEntries = 16;
+
+    for (int i = 0; i < iTotalEntries; i++)
+    {
+        RpMaterial* mat = rpAtomic->geometry->matList.materials[i];
+        if (!mat) continue;
+
+        bool applyMat = (pObject->m_bHasMaterial &&
+                         pObject->m_iMaterialType[i] == MATERIAL_TYPE_MATERIAL &&
+                         (pObject->m_MaterialTexture[i] != 0 || pObject->m_dwMaterialColor[i] != 0));
+        bool applyText = (pObject->m_bHasMaterialText &&
+                          pObject->m_iMaterialType[i] == MATERIAL_TYPE_TEXT &&
+                          pObject->m_MaterialTextTexture[i] != 0);
+
+        if (!applyMat && !applyText)
+            continue;
+
+        if (pState->count < ObjectMaterialSaveState::MAX_SAVED)
+        {
+            pState->entries[pState->count++] = { mat, mat->texture, mat->color };
+        }
+
+        if (applyMat)
+        {
+            if (pObject->m_MaterialTexture[i])
+                mat->texture = (RwTexture*)pObject->m_MaterialTexture[i];
+            if (pObject->m_dwMaterialColor[i] != 0)
+                ApplyMaterialColorAbgr(mat, pObject->m_dwMaterialColor[i]);
+        }
+        else if (applyText)
+        {
+            mat->texture = (RwTexture*)pObject->m_MaterialTextTexture[i];
+        }
+    }
+
+    return rpAtomic;
+}
+
+void RestoreObjectMaterials(ObjectMaterialSaveState* pState)
+{
+    if (!pState) return;
+    for (int i = pState->count - 1; i >= 0; --i)
+    {
+        RpMaterial* mat = pState->entries[i].mat;
+        if (mat)
+        {
+            mat->texture = pState->entries[i].texture;
+            mat->color   = pState->entries[i].color;
+        }
+    }
+    pState->count = 0;
 }
 
 void SetScissorRect(void* pRect)

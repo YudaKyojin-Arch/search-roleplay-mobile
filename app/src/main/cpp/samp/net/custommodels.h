@@ -7,6 +7,8 @@
 #include "../vendor/raknet/RakClientInterface.h"
 #include "../vendor/raknet/NetworkTypes.h"
 
+struct RwTexture;
+
 class CCustomModels
 {
 public:
@@ -45,6 +47,10 @@ public:
     static bool IsCustomServerModel(int32_t serverModelId);
     static bool IsCustomPedModel(int32_t serverModelId);
     static bool EnsureSlotLoaded(int32_t internalSlot);
+
+    // Custom TXD texture lookup for SetObjectMaterial & mdl-<id>:<tex> TextDraw sprites.
+    // Returns an RwTexture* with an incremented refcount (caller owns one ref via RwTextureDestroy).
+    static RwTexture* FindCustomTexture(int32_t modelId, const char* txdName, const char* textureName);
 
     // IEEE 802.3 CRC32 utilities
     static uint32_t CalcCrc32(const uint8_t* data, size_t len);

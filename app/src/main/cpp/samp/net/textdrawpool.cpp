@@ -169,3 +169,13 @@ void CTextDrawPool::SnapshotProcess()
         }
     }
 }
+
+void CTextDrawPool::RefreshCustomModel(int32_t serverModelId)
+{
+    for (int i = 0; i < MAX_TEXT_DRAWS; i++)
+    {
+        if (m_bSlotState[i] && m_pTextDraw[i]) {
+            m_pTextDraw[i]->RefreshCustomModel(serverModelId);
+        }
+    }
+}

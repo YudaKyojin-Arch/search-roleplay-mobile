@@ -105,4 +105,15 @@ void CObjectPool::ProcessMaterialText()
 			m_pObjects[ObjectID]->ProcessMaterialText();
 		}
 	}
-} 
+}
+
+void CObjectPool::RefreshCustomModel(int32_t serverModelId)
+{
+	for (OBJECTID ObjectID = 0; ObjectID < MAX_OBJECTS; ObjectID++)
+	{
+		if (m_pObjects[ObjectID] && m_bObjectSlotState[ObjectID] == true)
+		{
+			m_pObjects[ObjectID]->RefreshCustomModel(serverModelId);
+		}
+	}
+}

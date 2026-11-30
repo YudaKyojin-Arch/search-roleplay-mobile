@@ -223,6 +223,7 @@ public:
 
     void ProcessHeadMatrix();
     bool IsValidAttach(int iSlot);
+    void RefreshCustomModel(int32_t serverModelId);
 
     CAttachedPlayerObject* GetAttachedObject(uint32 id)
     {
@@ -283,4 +284,5 @@ public:
     void SetWeaponSkill(uint32_t iWeaponType, uint16_t byteSkill);
 
     uintptr		m_dwGTAId;
+    int32_t		m_iServerSkin;
 };

@@ -117,3 +117,19 @@ void CPickupPool::PickedUp(int dwGTAId)
 		m_iTimer[PickupID] = 15;
 	}
 }
+
+void CPickupPool::RefreshCustomModel(int32_t serverModelId)
+{
+	if (!pGame) return;
+	for (int i = 0; i < MAX_PICKUPS; i++)
+	{
+		if (m_dwHnd[i] != 0 && m_Pickups[i].iModel == serverModelId)
+		{
+			ScriptCommand(&destroy_pickup, m_dwHnd[i]);
+			int dwGTAId = 0;
+			m_dwHnd[i] = pGame->CreatePickup(m_Pickups[i].iModel, m_Pickups[i].iType,
+				m_Pickups[i].fX, m_Pickups[i].fY, m_Pickups[i].fZ, &dwGTAId);
+			m_dwGTAId[i] = dwGTAId;
+		}
+	}
+}

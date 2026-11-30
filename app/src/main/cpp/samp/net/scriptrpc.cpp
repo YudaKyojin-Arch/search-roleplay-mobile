@@ -279,74 +279,89 @@ void ScrCreateObject(RPCParameters* rpcParams)
 		}
 	}
 
-	uint8_t byteMaterialsCount;
-	bsData.Read(byteMaterialsCount);
-	if (byteMaterialsCount > 0)
+	uint8_t byteMaterialsCount = 0;
+	if (bsData.GetNumberOfUnreadBits() >= 8)
+		bsData.Read(byteMaterialsCount);
+
+	for (uint8_t m = 0; m < byteMaterialsCount && bsData.GetNumberOfUnreadBits() >= 8; ++m)
 	{
 		char txdname[256];
 		char texturename[256];
-		uint8_t byteType;
-		uint8_t byteMaterialIndex;
-		uint16_t MaterialModel;
-		uint8_t byteLength;
-		uint32_t dwColor;
+		uint8_t byteType = 0;
+		uint8_t byteMaterialIndex = 0;
+		uint16_t MaterialModel = 0xFFFF;
+		uint8_t byteLength = 0;
+		uint32_t dwColor = 0;
 
 		// Material Text
-		uint8_t byteMaterialSize;
-		uint8_t byteFontNameLength;
-		char szFontName[32];
-		uint8_t byteFontSize;
-		uint8_t byteFontBold;
-		uint32_t dwFontColor;
-		uint32_t dwBackgroundColor;
-		uint8_t byteAlign;
+		uint8_t byteMaterialSize = 0;
+		uint8_t byteFontNameLength = 0;
+		char szFontName[256];
+		uint8_t byteFontSize = 0;
+		uint8_t byteFontBold = 0;
+		uint32_t dwFontColor = 0;
+		uint32_t dwBackgroundColor = 0;
+		uint8_t byteAlign = 0;
 		char szText[2048];
 
-		bsData.Read(byteType);
+		if (!bsData.Read(byteType))
+			break;
 
 		if (byteType == 1) // material
 		{
-			bsData.Read(byteMaterialIndex);
-			bsData.Read(MaterialModel);
-			bsData.Read(byteLength);
-			bsData.Read(txdname, byteLength);
+			if (!bsData.Read(byteMaterialIndex) || !bsData.Read(MaterialModel) || !bsData.Read(byteLength))
+				break;
+			if (!bsData.Read(txdname, byteLength))
+				break;
 			txdname[byteLength] = '\0';
-			bsData.Read(byteLength);
-			bsData.Read(texturename, byteLength);
+
+			if (!bsData.Read(byteLength))
+				break;
+			if (!bsData.Read(texturename, byteLength))
+				break;
 			texturename[byteLength] = '\0';
-			bsData.Read(dwColor);
 
-			if (strlen(txdname) < 32 && strlen(texturename) < 32)
+			if (!bsData.Read(dwColor))
+				break;
+
+			if (strlen(txdname) < 64 && strlen(texturename) < 64)
 			{
-				if (MaterialModel == 0xFFFF || MaterialModel > 20000)
-					MaterialModel = 0xFFFF;
+				int32_t iMaterialModel = -1;
+				if (MaterialModel != 0xFFFF)
+				{
+					int16_t signedMatModel = static_cast<int16_t>(MaterialModel);
+					iMaterialModel = (signedMatModel < 0)
+						? static_cast<int32_t>(signedMatModel)
+						: static_cast<int32_t>(MaterialModel);
+				}
 
-				CObject* pObject = pObjectPool->GetAt(ObjectID);
 				if (pObject)
-					pObject->SetMaterial(MaterialModel, byteMaterialIndex, txdname, texturename, dwColor);
+					pObject->SetMaterial(iMaterialModel, byteMaterialIndex, txdname, texturename, dwColor);
 			}
 		}
 		else if (byteType == 2) // material text
 		{
-			bsData.Read(byteMaterialIndex);
-			bsData.Read(byteMaterialSize);
-			bsData.Read(byteFontNameLength);
-			bsData.Read(szFontName, byteFontNameLength);
+			if (!bsData.Read(byteMaterialIndex) || !bsData.Read(byteMaterialSize) || !bsData.Read(byteFontNameLength))
+				break;
+			if (!bsData.Read(szFontName, byteFontNameLength))
+				break;
 			szFontName[byteFontNameLength] = '\0';
-			bsData.Read(byteFontSize);
-			bsData.Read(byteFontBold);
-			bsData.Read(dwFontColor);
-			bsData.Read(dwBackgroundColor);
-			bsData.Read(byteAlign);
+			if (!bsData.Read(byteFontSize) || !bsData.Read(byteFontBold) || !bsData.Read(dwFontColor) ||
+				!bsData.Read(dwBackgroundColor) || !bsData.Read(byteAlign))
+				break;
 			stringCompressor->DecodeString(szText, 2048, &bsData);
 
-			if(strlen(szFontName) <= 32)
+			if (strlen(szFontName) <= 64)
 			{
-				if(pObject)
+				if (pObject)
 				{
 					pObject->SetMaterialText(byteMaterialIndex, szText, byteMaterialSize, szFontName, byteFontSize, byteFontBold, dwFontColor, dwBackgroundColor, byteAlign);
 				}
 			}
+		}
+		else
+		{
+			break;
 		}
 	}
 
@@ -411,10 +426,18 @@ void ScrSetObjectMaterial(RPCParameters* rpcParams)
 		bsData.Read(texname, byteLength);
 		texname[byteLength] = '\0';
 		bsData.Read(dwColor);
-		if (strlen(txdname) < 32 && strlen(texname) < 32)
+		if (strlen(txdname) < 64 && strlen(texname) < 64)
 		{
+			int32_t iMaterialModel = -1;
+			if (wModelID != 0xFFFF)
+			{
+				int16_t signedMatModel = static_cast<int16_t>(wModelID);
+				iMaterialModel = (signedMatModel < 0)
+					? static_cast<int32_t>(signedMatModel)
+					: static_cast<int32_t>(wModelID);
+			}
 			if (pObject)
-				pObject->SetMaterial(wModelID, byteMaterialIndex, txdname, texname, dwColor);
+				pObject->SetMaterial(iMaterialModel, byteMaterialIndex, txdname, texname, dwColor);
 		}
 	}
 	else if (byteMaterialType == 2)
@@ -423,6 +446,7 @@ void ScrSetObjectMaterial(RPCParameters* rpcParams)
 		bsData.Read(byteMaterialSize);
 		bsData.Read(byteLength);
 		bsData.Read(fontname, byteLength);
+		fontname[byteLength] = '\0';
 		bsData.Read(byteFontSize);
 		bsData.Read(byteBold);
 		bsData.Read(dwFontColor);
@@ -432,7 +456,7 @@ void ScrSetObjectMaterial(RPCParameters* rpcParams)
 		stringCompressor->DecodeString(text, 2048, &bsData);
 
 
-		if (strlen(fontname) > 0 && strlen(fontname) < 32)
+		if (strlen(fontname) > 0 && strlen(fontname) < 64)
 		{
 			if (pObject) {
 				pObject->SetMaterialText(

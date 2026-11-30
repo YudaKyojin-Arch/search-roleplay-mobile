@@ -294,36 +294,27 @@ void CObject_Render_hook(CObjectGta* thiz)
 	CObjectGta *object = thiz;
 	if(pNetGame && object != 0)
 	{
-		CObject *pObject = pNetGame->GetObjectPool()->FindObjectFromGtaPtr(object);
-		if(pObject && pObject->m_pEntity)
+		ObjectMaterialSaveState saveState{};
+		CObjectPool* pObjectPool = pNetGame->GetObjectPool();
+		CObject *pObject = pObjectPool ? pObjectPool->FindObjectFromGtaPtr(object) : nullptr;
+		if(pObject && pObject->m_pEntity && (pObject->m_bHasMaterial || pObject->m_bHasMaterialText))
 		{
 			RwObject* rwObject = (RwObject*)pObject->m_pEntity->m_pRwObject;
-			if(rwObject)
+			if(rwObject && rwObject->parent)
 			{
-				// SetObjectMaterial
-				if(pObject->m_bHasMaterial || pObject->m_bHasMaterialText)
-				{
-					RwFrameForAllObjects((RwFrame*)rwObject->parent, (RwObject *(*)(RwObject *, void *))ObjectMaterialCallBack, pObject);
-					//RpAtomic* atomic = (RpAtomic*)object->m_pRwAtomic;
-					//RpGeometryForAllMaterials(atomic->geometry, ObjectMaterialCallBack, (void*)pObject);
-				}
-				// SetObjectMaterialText
-				if(pObject->m_bHasMaterialText)
-                {
-                    RwFrameForAllObjects((RwFrame*)rwObject->parent, (RwObject *(*)(RwObject *, void *))ObjectMaterialTextCallBack, pObject);
-                    //RpAtomic* atomic = (RpAtomic*)object->m_pRwAtomic;
-                    //RpGeometryForAllMaterials(atomic->geometry, ObjectMaterialTextCallBack, (void*)pObject);
-                }
+				saveState.pObject = pObject;
+				saveState.count = 0;
+				RwFrameForAllObjects((RwFrame*)rwObject->parent, (RwObject *(*)(RwObject *, void *))ObjectMaterialApplyCallBack, &saveState);
 			}
-
-
 		}
 
         CObject_Render(object);
-	}
 
-    //((void (*)(void))(g_libGTASA + (VER_x32 ? 0x005D1F98 + 1 : 0x6F6664)))();
-    //((void (*)(void))(g_libGTASA + 0x5D1F5C + 1))();
+		if (saveState.count > 0)
+		{
+			RestoreObjectMaterials(&saveState);
+		}
+	}
 }
 
 /*((void (*)(void))(g_libGTASA + 0x5D1F48 + 1))();

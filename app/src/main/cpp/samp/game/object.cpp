@@ -16,9 +16,23 @@ extern MaterialTextGenerator* pMaterialTextGenerator;
 
 CObject::CObject(int iModel, CVector vecPos, CVector vecRot, float fDrawDistance, uint8_t bAttached)
 {
+    m_iServerModel = iModel;
+    m_vecInitialPos = vecPos;
+    m_vecRotation = vecRot;
+    m_fDrawDistance = fDrawDistance;
+
     iModel = CCustomModels::ResolveObjectModelId(iModel);
     if(iModel < 0 || iModel >= TOTAL_DFF_MODEL_IDS || !CModelInfo::GetModelInfo(iModel))
         iModel = 18631; // ????????
+
+    if (CCustomModels::IsCustomSlot(iModel))
+    {
+        CCustomModels::EnsureSlotLoaded(iModel);
+    }
+    else if (!CStreaming::IsModelLoaded(iModel))
+    {
+        CStreaming::RequestModel(iModel, STREAMING_DEFAULT);
+    }
 
 	m_AttachedVehicleID = INVALID_VEHICLE_ID;
 	m_AttachedObjectID = INVALID_OBJECT_ID;
@@ -26,6 +40,7 @@ CObject::CObject(int iModel, CVector vecPos, CVector vecRot, float fDrawDistance
 
 	m_pEntity = 0;
 	m_dwGTAId = 0;
+	m_iModel = iModel;
 
 	m_vecAttachedPos.x = 0.0f;
 	m_vecAttachedPos.y = 0.0f;
@@ -35,34 +50,15 @@ CObject::CObject(int iModel, CVector vecPos, CVector vecRot, float fDrawDistance
 	m_vecAttachedRot.z = 0.0f;
 	m_bSyncRotation = true;
 
-	ScriptCommand(&create_object, iModel, vecPos.x, vecPos.y, vecPos.z, &m_dwGTAId);
-    if(!m_dwGTAId) return;
-
-    ScriptCommand(&put_object_at, m_dwGTAId, vecPos.x, vecPos.y, vecPos.z);
-
-	m_pEntity = GamePool_Object_GetAt(m_dwGTAId);
-
-    if(!m_pEntity) return;
-
-    m_byteMoving = 0;
-    m_fMoveSpeed = 0.0f;
-    m_bNeedRotate = false;
-
-    m_iModel = iModel;
-
-    /*m_Matrix = m_pEntity->GetMatrix().ToRwMatrix();
-    m_Matrix.pos.x = vecPos.x;
-    m_Matrix.pos.y = vecPos.y;
-    m_Matrix.pos.z = vecPos.z;
-    m_pEntity->SetMatrix((CMatrix&)m_Matrix);*/
-    InstantRotate(vecRot.x, vecRot.y ,vecRot.z);
-
 	for (int i = 0; i < 16; i++)
 	{
 		m_MaterialTexture[i] = 0;
 		m_MaterialTextTexture[i] = 0;
 		m_dwMaterialColor[i] = 0;
 		m_iMaterialType[i] = 0;
+		m_MaterialModel[i] = 0;
+		m_szMaterialTxd[i][0] = '\0';
+		m_szMaterialTex[i][0] = '\0';
 
 		/* material text */
 		m_szMaterialText[i] = nullptr;
@@ -74,10 +70,21 @@ CObject::CObject(int iModel, CVector vecPos, CVector vecRot, float fDrawDistance
 	}
 	m_bHasMaterial = false;
 	m_bHasMaterialText = false;
-
-	m_bAttachedToPed = bAttached;
-
 	m_bForceRender = false;
+	m_byteMoving = 0;
+	m_fMoveSpeed = 0.0f;
+	m_bNeedRotate = false;
+
+	ScriptCommand(&create_object, iModel, vecPos.x, vecPos.y, vecPos.z, &m_dwGTAId);
+    if(!m_dwGTAId) return;
+
+    ScriptCommand(&put_object_at, m_dwGTAId, vecPos.x, vecPos.y, vecPos.z);
+
+	m_pEntity = GamePool_Object_GetAt(m_dwGTAId);
+
+    if(!m_pEntity) return;
+
+    InstantRotate(vecRot.x, vecRot.y ,vecRot.z);
 }
 
 CObject::~CObject()
@@ -91,8 +98,16 @@ CObject::~CObject()
 
 	for (int i = 0; i < 16; i++)
 	{
+		if (m_MaterialTexture[i]) {
+			RwTextureDestroy(reinterpret_cast<RwTexture *>(m_MaterialTexture[i]));
+			m_MaterialTexture[i] = 0;
+		}
+		if (m_MaterialTextTexture[i]) {
+			RwTextureDestroy(reinterpret_cast<RwTexture *>(m_MaterialTextTexture[i]));
+			m_MaterialTextTexture[i] = 0;
+		}
 		if (m_szMaterialText[i] != nullptr) {
-			delete m_szMaterialText[i];
+			delete[] m_szMaterialText[i];
 			m_szMaterialText[i] = nullptr;
 		}
 	}
@@ -270,6 +285,9 @@ constexpr float DegreesToRadians(float angleInDegrees) {
 
 void CObject::InstantRotate(float x, float y, float z)
 {
+    m_vecRotation.x = x;
+    m_vecRotation.y = y;
+    m_vecRotation.z = z;
     if(!m_pEntity)return;
     x = DegreesToRadians(x);
     y = DegreesToRadians(y);
@@ -355,15 +373,40 @@ float CObject::DistanceRemaining(RwMatrix* matPos)
 
 void CObject::SetMaterial(int iModel, int iMaterialIndex, char* txdname, char* texturename, uint32_t dwColor)
 {
-	if (iMaterialIndex < 16)
+	if (iMaterialIndex >= 0 && iMaterialIndex < 16)
 	{
 		if (m_MaterialTexture[iMaterialIndex]) {
 			RwTextureDestroy(reinterpret_cast<RwTexture *>(m_MaterialTexture[iMaterialIndex]));
 			m_MaterialTexture[iMaterialIndex] = 0;
 		}
 
+		m_MaterialModel[iMaterialIndex] = iModel;
+		if (txdname) {
+			strncpy(m_szMaterialTxd[iMaterialIndex], txdname, sizeof(m_szMaterialTxd[iMaterialIndex]) - 1);
+			m_szMaterialTxd[iMaterialIndex][sizeof(m_szMaterialTxd[iMaterialIndex]) - 1] = '\0';
+		} else {
+			m_szMaterialTxd[iMaterialIndex][0] = '\0';
+		}
+		if (texturename) {
+			strncpy(m_szMaterialTex[iMaterialIndex], texturename, sizeof(m_szMaterialTex[iMaterialIndex]) - 1);
+			m_szMaterialTex[iMaterialIndex][sizeof(m_szMaterialTex[iMaterialIndex]) - 1] = '\0';
+		} else {
+			m_szMaterialTex[iMaterialIndex][0] = '\0';
+		}
+
 		if (texturename && texturename[0] && strcasecmp(texturename, "none") != 0) {
-			m_MaterialTexture[iMaterialIndex] = (uintptr_t)LoadTexture(texturename);
+			uintptr_t foundTex = 0;
+			bool isCustomId = (iModel >= CCustomModels::MIN_CUSTOM_OBJECT_ID && iModel <= CCustomModels::MAX_CUSTOM_OBJECT_ID) ||
+			                  (iModel >= CCustomModels::MIN_CUSTOM_SKIN_ID && iModel <= CCustomModels::MAX_CUSTOM_SKIN_ID);
+			bool preferCustom = isCustomId || (txdname && strncasecmp(txdname, "mdl-", 4) == 0);
+			if (preferCustom) {
+				foundTex = reinterpret_cast<uintptr_t>(CCustomModels::FindCustomTexture(iModel, txdname, texturename));
+				if (!foundTex) foundTex = LoadTexture(texturename);
+			} else {
+				foundTex = LoadTexture(texturename);
+				if (!foundTex) foundTex = reinterpret_cast<uintptr_t>(CCustomModels::FindCustomTexture(iModel, txdname, texturename));
+			}
+			m_MaterialTexture[iMaterialIndex] = foundTex;
 		}
 		m_dwMaterialColor[iMaterialIndex] = dwColor;
 		m_iMaterialType[iMaterialIndex] = MATERIAL_TYPE_MATERIAL;
@@ -614,8 +657,80 @@ bool CObject::AttachedToMovingEntity()
 
 void CObject::SetPos(float x, float y, float z)
 {
+    m_vecInitialPos.x = x;
+    m_vecInitialPos.y = y;
+    m_vecInitialPos.z = z;
     if (GamePool_Object_GetAt(m_dwGTAId))
     {
         ScriptCommand(&put_object_at, m_dwGTAId, x, y, z);
+    }
+}
+
+void CObject::RefreshCustomModel(int32_t serverModelId)
+{
+    if (m_iServerModel == serverModelId)
+    {
+        int32_t resolved = CCustomModels::ResolveObjectModelId(m_iServerModel);
+        if (resolved != m_iModel &&
+            CCustomModels::IsCustomSlot(resolved) &&
+            CCustomModels::EnsureSlotLoaded(resolved))
+        {
+            CVector curPos = m_pEntity ? m_pEntity->GetPosition() : m_vecInitialPos;
+            if (m_pEntity && m_dwGTAId)
+            {
+                auto oldIdx = m_pEntity->m_nModelIndex;
+                ScriptCommand(&destroy_object, m_dwGTAId);
+                CStreaming::RemoveModelIfNoRefs(oldIdx);
+            }
+            m_pEntity = nullptr;
+            m_dwGTAId = 0;
+
+            ScriptCommand(&create_object, resolved, curPos.x, curPos.y, curPos.z, &m_dwGTAId);
+            if (m_dwGTAId)
+            {
+                ScriptCommand(&put_object_at, m_dwGTAId, curPos.x, curPos.y, curPos.z);
+                m_pEntity = GamePool_Object_GetAt(m_dwGTAId);
+                m_iModel = resolved;
+                if (m_pEntity)
+                {
+                    if (m_bAttachedToPed)
+                        m_pEntity->m_bUsesCollision = false;
+                    InstantRotate(m_vecRotation.x, m_vecRotation.y, m_vecRotation.z);
+                }
+            }
+        }
+    }
+
+    // Re-resolve any custom material textures that were still downloading when SetMaterial ran
+    for (int i = 0; i < 16; ++i)
+    {
+        if (m_iMaterialType[i] == MATERIAL_TYPE_MATERIAL &&
+            m_MaterialTexture[i] == 0 &&
+            m_szMaterialTex[i][0] != '\0' &&
+            strcasecmp(m_szMaterialTex[i], "none") != 0)
+        {
+            bool matchesModel = (m_MaterialModel[i] == serverModelId);
+            if (!matchesModel && strncasecmp(m_szMaterialTxd[i], "mdl-", 4) == 0)
+            {
+                const char* numStr = m_szMaterialTxd[i] + 4;
+                if (*numStr == '-') ++numStr;
+                char* endPtr = nullptr;
+                long parsed = strtol(numStr, &endPtr, 10);
+                if (endPtr != numStr && parsed > 0 && parsed <= 30000 &&
+                    (serverModelId == -static_cast<int32_t>(parsed) || serverModelId == static_cast<int32_t>(parsed)))
+                {
+                    matchesModel = true;
+                }
+            }
+            if (matchesModel)
+            {
+                RwTexture* tex = CCustomModels::FindCustomTexture(m_MaterialModel[i], m_szMaterialTxd[i], m_szMaterialTex[i]);
+                if (tex)
+                {
+                    m_MaterialTexture[i] = reinterpret_cast<uintptr_t>(tex);
+                    m_bHasMaterial = true;
+                }
+            }
+        }
     }
 }

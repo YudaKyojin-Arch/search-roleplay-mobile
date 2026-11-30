@@ -15,7 +15,7 @@ public:
 
 	// 0.3.7
 	CObject* GetAt(OBJECTID ObjectID) {
-		if (ObjectID <= MAX_OBJECTS && m_bObjectSlotState[ObjectID])
+		if (ObjectID < MAX_OBJECTS && m_bObjectSlotState[ObjectID])
 			return m_pObjects[ObjectID];
 		
 		return nullptr;
@@ -41,6 +41,7 @@ public:
 	CObject* FindObjectFromGtaPtr(CPhysical* pGtaObject);
 
 	void ProcessMaterialText();
+	void RefreshCustomModel(int32_t serverModelId);
 
 private:
 	int			m_iObjectCount;

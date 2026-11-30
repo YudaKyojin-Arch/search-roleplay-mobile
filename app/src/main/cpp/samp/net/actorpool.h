@@ -20,15 +20,15 @@ public:
 
 	void New(NEW_ACTOR* pNewActor);
 	void Delete(PLAYERID ActorID);
+	void RefreshCustomModel(int32_t serverModelId);
 
 	CActor* GetAt(PLAYERID ActorID) {
 		if (ActorID < MAX_ACTORS && m_bActorSlotState[ActorID]) {
 			if (m_pActors[ActorID]) {
 				return m_pActors[ActorID];
 			}
-
-			return nullptr;
 		}
+		return nullptr;
 	}
 	// 0.3.7
 	PLAYERID FindIDFromGtaPtr(CPedGTA* pPed) {

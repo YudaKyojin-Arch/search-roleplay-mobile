@@ -92,6 +92,7 @@ public:
     uintptr_t LoadTexture(const char* texname);
 
     void SnapshotProcess();
+    void RefreshCustomModel(int32_t serverModelId);
 
 
 

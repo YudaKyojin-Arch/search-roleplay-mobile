@@ -61,3 +61,17 @@ void CActorPool::Delete(PLAYERID ActorID)
 		m_pGtaPed[ActorID] = nullptr;
 	}
 }
+
+void CActorPool::RefreshCustomModel(int32_t serverModelId)
+{
+	for (PLAYERID i = 0; i < MAX_ACTORS; i++)
+	{
+		if (m_bActorSlotState[i] && m_pActors[i])
+		{
+			if (m_pActors[i]->RefreshCustomModel(serverModelId))
+			{
+				m_pGtaPed[i] = m_pActors[i]->m_pPed;
+			}
+		}
+	}
+}

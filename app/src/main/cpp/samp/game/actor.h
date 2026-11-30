@@ -13,9 +13,12 @@ public:
 	void ClearAnimation();
 	void SetFacingAngle(float fAngle);
     void ForceTargetRotation(float fRotation);
+	bool RefreshCustomModel(int32_t serverModelId);
 
 public:
 	CPedGTA* m_pPed;
 	bool m_bInvulnerable;
     uintptr		m_dwGTAId;
+	int32_t		m_iServerSkin;
+	float		m_fInitialAngle;
 };

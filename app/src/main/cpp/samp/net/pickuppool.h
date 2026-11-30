@@ -30,6 +30,7 @@ public:
 	void New(PICKUP *pPickup, int iPickup);
 	void Destroy(int iPickup);
 	void PickedUp(int dwGTAId);
+	void RefreshCustomModel(int32_t serverModelId);
 
 private:
 	int GetIDFromGTAId(int dwGTAId);

@@ -35,7 +35,7 @@ public class SAMP extends GTASA implements CustomKeyboard.InputListener, HeightP
 
     private AttachEdit mAttachEdit;
     private LoadingScreen mLoadingScreen;
-    private final ExecutorService mModelDownloadExecutor = Executors.newFixedThreadPool(3);
+    private final ExecutorService mModelDownloadExecutor = Executors.newFixedThreadPool(4);
 
     public native void sendDialogResponse(int i, int i2, int i3, byte[] str);
     public native void onCustomModelDownloaded(int fileType, int crc, boolean success);
@@ -217,11 +217,31 @@ public class SAMP extends GTASA implements CustomKeyboard.InputListener, HeightP
         }
     }
 
+    private static String sanitizeHttpUrl(String rawUrl) {
+        if (rawUrl == null) return "";
+        String trimmed = rawUrl.trim();
+        if (trimmed.indexOf(' ') < 0 && trimmed.indexOf('#') < 0) {
+            return trimmed;
+        }
+        StringBuilder sb = new StringBuilder(trimmed.length() + 16);
+        for (int i = 0; i < trimmed.length(); i++) {
+            char c = trimmed.charAt(i);
+            if (c == ' ') {
+                sb.append("%20");
+            } else if (c == '#') {
+                sb.append("%23");
+            } else {
+                sb.append(c);
+            }
+        }
+        return sb.toString();
+    }
+
     private boolean performCustomModelHttpDownload(String initialUrl, String destPath) {
         final long MAX_BYTES = 64L * 1024L * 1024L;
         final int MAX_REDIRECTS = 5;
 
-        String currentUrl = initialUrl.trim();
+        String currentUrl = sanitizeHttpUrl(initialUrl);
         File destFile = new File(destPath);
         File parent = destFile.getParentFile();
         if (parent != null && !parent.exists()) {
@@ -256,7 +276,7 @@ public class SAMP extends GTASA implements CustomKeyboard.InputListener, HeightP
                     if (location == null || location.isEmpty()) {
                         return false;
                     }
-                    URL nextUrl = new URL(url, location);
+                    URL nextUrl = new URL(url, sanitizeHttpUrl(location));
                     currentUrl = nextUrl.toString();
                     continue;
                 }
