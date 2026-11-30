@@ -1,15 +1,15 @@
 {
   "schema_version": 1,
   "apk": {
-    "version": "1.0.16",
-    "version_code": 116,
+    "version": "1.0.17",
+    "version_code": 117,
     "mandatory": true,
     "download_url": "https://github.com/Reyhanzz/search-roleplay-mobile/releases/latest/download/SearchRoleplayMobile.apk",
     "sha256": "",
     "changelog": [
-      "Complete 0.3.DL compatibility upgrade: hot-refresh custom objects, skins, actors, pickups, and TextDraw sprites/previews (mdl-<id>:<tex>) as soon as models finish loading; DXT2/DXT4/D3D9 texture fallback; HTTP download URL space-encoding with 4-thread pool",
-      "Fixed multi-material ScrCreateObject parsing, negative 0.3.DL material model IDs, ABGR object material color tinting, and shared RpMaterial save/restore around CObject::Render to prevent color/texture bleed and texture use-after-free",
-      "Fixed TextDraw sprite double-slot texture leak, vanilla object streaming flag pinning, and guarded custom TXD lookups against bulk decoding all TXDs on 2 GB RAM devices"
+      "Fixed APK installation failure ('App not installed as package appears to be invalid' / 'Apl tidak terpasang') across Android 7 through Android 16 (Xiaomi MIUI/HyperOS, OPPO/Realme ColorOS, and 16 KB page-size devices)",
+      "Enabled APK Signature Scheme v1 + v2 + v3 (verified with apksigner in CI), enabled android:extractNativeLibs=true with legacy compressed jniLibs packaging (shrinks APK from ~59 MB to ~24 MB), lowered minSdk to 24 (Android 7.0+), and added 16 KB ELF page alignment for arm64-v8a",
+      "Cleaned invalid AndroidManifest attributes/permissions and removed unused paranoid-gradle-plugin build dependency that bloated classes.dex with non-Android JVM/Servlet/Logback classes"
     ]
   },
   "remote_config": {

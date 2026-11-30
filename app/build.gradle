@@ -9,6 +9,10 @@ android {
             storePassword "123123"
             keyAlias "key0"
             keyPassword "123123"
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
+            enableV4Signing = false
         }
         release {
             def ksFile = System.getenv("SRP_KEYSTORE_PATH") ?: "../keys/new.jks"
@@ -16,6 +20,10 @@ android {
             storePassword System.getenv("SRP_KEYSTORE_PASS") ?: "123123"
             keyAlias System.getenv("SRP_KEY_ALIAS") ?: "key0"
             keyPassword System.getenv("SRP_KEY_PASS") ?: "123123"
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
+            enableV4Signing = false
         }
     }
     compileSdk 34
@@ -24,10 +32,10 @@ android {
 
     defaultConfig {
         applicationId "com.searchroleplay.mobile"
-        minSdk 26
+        minSdk 24
         targetSdk 34
-        versionCode 116
-        versionName "1.0.16"
+        versionCode 117
+        versionName "1.0.17"
 
         multiDexEnabled true
 
@@ -38,8 +46,9 @@ android {
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    packagingOptions {
+    packaging {
         jniLibs {
+            useLegacyPackaging = true
             excludes += ['META-INF/*']
         }
         resources {
@@ -110,6 +119,5 @@ dependencies {
 
     implementation("androidx.lifecycle:lifecycle-process:2.2.0")
 
-    implementation "com.joom.paranoid:paranoid-gradle-plugin:0.3.14"
     implementation 'com.bytedance.android:shadowhook:1.0.9'
 }

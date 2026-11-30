@@ -7,6 +7,7 @@ if(${ANDROID_ABI} STREQUAL "armeabi-v7a")
     add_definitions(-DVER_x32=true)
 elseif(${ANDROID_ABI} STREQUAL "arm64-v8a")
     add_definitions(-DVER_x32=false)
+    set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -Wl,-z,max-page-size=16384")
 endif()
 
 # Add source files
