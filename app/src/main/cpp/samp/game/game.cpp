@@ -458,18 +458,16 @@ float CGame::FindGroundZForCoord(float fX, float fY, float fZ)
 // 0.3.7
 void CGame::DisableAutoAim()
 {
-	//CHook::RET(g_libGTASA + 0x4C6CF4); // CPlayerPed::FindWeaponLockOnTarget
-	//CHook::RET(g_libGTASA + 0x4C7CDC); // CPlayerPed::FindNextWeaponLockOnTarget
-
-	// CPed::SetWeaponLockOnTarget
-	//CHook::RET(g_libGTASA + 0x4A82D4/*0x438DB4*/);
+	extern void DisableAutoAim();
+	::DisableAutoAim();
 }
 
 // 0.3.7
 void CGame::EnabledAutoAim()
 {
-	CHook::RET(g_libGTASA + 0x4C6CF4); // CPlayerPed::FindWeaponLockOnTarget
-	CHook::RET(g_libGTASA + 0x4C7CDC); // CPlayerPed::FindNextWeaponLockOnTarget
+	// Auto-aim is permanently disabled in SearchRP Client
+	extern void DisableAutoAim();
+	::DisableAutoAim();
 }
 // 0.3.7
 CVehicle* CGame::NewVehicle(int iVehicleType, float fX, float fY, float fZ, float fRotation, bool bAddSiren)

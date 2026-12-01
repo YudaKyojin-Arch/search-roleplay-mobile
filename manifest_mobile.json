@@ -1,20 +1,20 @@
 {
   "schema_version": 1,
   "apk": {
-    "version": "1.0.17",
-    "version_code": 117,
+    "version": "1.0.18",
+    "version_code": 118,
     "mandatory": true,
     "download_url": "https://github.com/Reyhanzz/search-roleplay-mobile/releases/latest/download/SearchRoleplayMobile.apk",
     "sha256": "",
     "changelog": [
-      "Fixed APK installation failure ('App not installed as package appears to be invalid' / 'Apl tidak terpasang') across Android 7 through Android 16 (Xiaomi MIUI/HyperOS, OPPO/Realme ColorOS, and 16 KB page-size devices)",
-      "Enabled APK Signature Scheme v1 + v2 + v3 (verified with apksigner in CI), enabled android:extractNativeLibs=true with legacy compressed jniLibs packaging (shrinks APK from ~59 MB to ~24 MB), lowered minSdk to 24 (Android 7.0+), and added 16 KB ELF page alignment for arm64-v8a",
-      "Cleaned invalid AndroidManifest attributes/permissions and removed unused paranoid-gradle-plugin build dependency that bloated classes.dex with non-Android JVM/Servlet/Logback classes"
+      "Updated server address to 104.234.180.159:7777 across manifest_mobile.json and client defaults, and prioritized live main manifest_mobile.json for instant remote IP updates",
+      "Renamed launcher app to SearchRP Client and kept the hardcoded gamemode (S:RP V1.2.6-OMP) displayed in the GAMEMODE stat during server maintenance",
+      "Completely removed Mobile Auto-Aim from Settings UI, settings.ini, and permanently disabled GTA SA lock-on and aim-assist hooks (ARM32 + ARM64)"
     ]
   },
   "remote_config": {
-    "server_ip": "38.46.204.69",
-    "server_port": 7775,
+    "server_ip": "104.234.180.159",
+    "server_port": 7777,
     "discord_url": "https://discord.gg/f8HzxbHXDs",
     "website_url": "https://searchrp.netlify.app/",
     "android_data_url": "https://drive.google.com/file/d/1Ayv5SVww8AS_2PrG9popALZLexgXn9ZJ/view?usp=drive_link",

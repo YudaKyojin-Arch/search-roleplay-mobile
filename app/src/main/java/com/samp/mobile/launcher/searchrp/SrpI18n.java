@@ -93,7 +93,7 @@ public final class SrpI18n {
         put("upd_dialog_req_title", "Required Update (%s)", "Update Wajib (%s)");
         put("upd_dialog_msg", "New version %s is ready.\nDo NOT uninstall the app so your GTA data stays safe.\n\nChanges:\n%s", "Versi baru %s sudah siap.\nJANGAN uninstall aplikasi agar data GTA tetap aman.\n\nPerubahan:\n%s");
         put("upd_perm_title", "Allow App Install Permission", "Izinkan Install Aplikasi");
-        put("upd_perm_msg", "Android requires \"Install unknown apps\" permission for Search Roleplay before installing the update APK. Enable it in Settings, then return here.", "Android membutuhkan izin \"Install aplikasi tidak dikenal\" untuk Search Roleplay sebelum memasang APK update. Aktifkan di Pengaturan lalu kembali ke sini.");
+        put("upd_perm_msg", "Android requires \"Install unknown apps\" permission for SearchRP Client before installing the update APK. Enable it in Settings, then return here.", "Android membutuhkan izin \"Install aplikasi tidak dikenal\" untuk SearchRP Client sebelum memasang APK update. Aktifkan di Pengaturan lalu kembali ke sini.");
         put("upd_downloading", "Downloading APK update (%d%%)...", "Mengunduh update APK (%d%%)...");
         put("upd_installing", "APK verified! Opening Android installer...", "APK terverifikasi! Membuka installer Android...");
         put("upd_err", "Update failed: %s", "Update gagal: %s");
@@ -126,7 +126,6 @@ public final class SrpI18n {
         put("sw_hp_text", "Numeric HP & Armour Text", "Angka HP & Armour");
         put("sw_pc_money", "PC-Style Money HUD", "HUD Uang Gaya PC");
         put("sw_radar_rect", "Square / Rectangular Radar", "Radar Kotak");
-        put("sw_autoaim", "Mobile Auto-Aim", "Auto-Aim Mobile");
         put("sw_voice", "In-Game Voice Chat", "Voice Chat In-Game");
         put("btn_save_cfg", "SAVE SETTINGS", "SIMPAN PENGATURAN");
         put("btn_reset_cfg", "Reset", "Reset");

@@ -106,7 +106,7 @@ public class SearchRpLauncherActivity extends AppCompatActivity {
     // Settings views
     private TextView tvCfgTitle, tvCfgSecPerf, lblCfgFps, lblCfgChat, lblCfgFont, tvChatVal, tvFontVal;
     private TextView fps30, fps60, fps90, fps120;
-    private SwitchCompat swFpsCounter, swAndroidKb, swFirstPerson, swCutout, swHpText, swPcMoney, swRadarRect, swAutoAim, swVoice;
+    private SwitchCompat swFpsCounter, swAndroidKb, swFirstPerson, swCutout, swHpText, swPcMoney, swRadarRect, swVoice;
     private TextView btnCfgReset, btnCfgSave;
     private TextView tvCfgSecData, tvCfgStoragePath, tvCfgGpuInfo, lblCfgDataUrl, btnSaveUrl, btnCfgDlData, btnImportZip, btnViewLog, btnCheckApk, tvVersionFooter;
     private EditText editDataUrl;
@@ -274,7 +274,6 @@ public class SearchRpLauncherActivity extends AppCompatActivity {
         swHpText = findViewById(R.id.sw_hp_text);
         swPcMoney = findViewById(R.id.sw_pc_money);
         swRadarRect = findViewById(R.id.sw_radar_rect);
-        swAutoAim = findViewById(R.id.sw_autoaim);
         swVoice = findViewById(R.id.sw_voice);
 
         btnCfgReset = findViewById(R.id.btn_cfg_reset);
@@ -298,8 +297,9 @@ public class SearchRpLauncherActivity extends AppCompatActivity {
             editUsername.setText(uname);
         }
         tvServerIp.setText(cfg.getServerIp() + ":" + cfg.getServerPort());
+        tvStatGamemode.setText(cfg.getLastGamemode().toUpperCase());
         editDataUrl.setText(cfg.getDataUrl());
-        tvVersionFooter.setText("Search Roleplay Mobile v" + BuildConfig.VERSION_NAME + "  •  ARM32 + ARM64");
+        tvVersionFooter.setText("SearchRP Client v" + BuildConfig.VERSION_NAME + "  •  ARM32 + ARM64");
 
         SrpConfig.ClientIniSettings s = cfg.loadClientSettings();
         applyClientSettingsToWidgets(s);
@@ -320,7 +320,6 @@ public class SearchRpLauncherActivity extends AppCompatActivity {
         swHpText.setChecked(s.hpArmourText);
         swPcMoney.setChecked(s.pcMoney);
         swRadarRect.setChecked(s.radarRect);
-        swAutoAim.setChecked(s.autoAim);
         swVoice.setChecked(s.voiceChat);
     }
 
@@ -471,7 +470,6 @@ public class SearchRpLauncherActivity extends AppCompatActivity {
         swHpText.setText(t("sw_hp_text"));
         swPcMoney.setText(t("sw_pc_money"));
         swRadarRect.setText(t("sw_radar_rect"));
-        swAutoAim.setText(t("sw_autoaim"));
         swVoice.setText(t("sw_voice"));
         btnCfgSave.setText(t("btn_save_cfg"));
         btnCfgReset.setText(t("btn_reset_cfg"));
@@ -531,7 +529,6 @@ public class SearchRpLauncherActivity extends AppCompatActivity {
         s.hpArmourText = swHpText.isChecked();
         s.pcMoney = swPcMoney.isChecked();
         s.radarRect = swRadarRect.isChecked();
-        s.autoAim = swAutoAim.isChecked();
         s.voiceChat = swVoice.isChecked();
         cfg.saveClientSettings(s);
         cfg.syncSettingsIni(this, editUsername.getText().toString().trim(), cfg.getSavedServerPassword());
@@ -592,7 +589,10 @@ public class SearchRpLauncherActivity extends AppCompatActivity {
             } else {
                 tvStatPing.setText("-- MS");
             }
-            tvStatGamemode.setText(serverInfo.gamemode.toUpperCase());
+            if (!serverInfo.gamemode.isEmpty()) {
+                cfg.setLastGamemode(serverInfo.gamemode);
+            }
+            tvStatGamemode.setText(cfg.getLastGamemode().toUpperCase());
             int pct = serverInfo.maxPlayers > 0 ? Math.min(100, (serverInfo.players * 100) / serverInfo.maxPlayers) : 0;
             barCapacity.setProgress(serverInfo.players > 0 ? Math.max(3, pct) : 0);
         } else {
@@ -607,7 +607,7 @@ public class SearchRpLauncherActivity extends AppCompatActivity {
             tvStatPlayers.setText("0 / 0");
             tvStatPing.setText("MT");
             tvStatPing.setTextColor(ContextCompat.getColor(this, R.color.srp_crimson_hover));
-            tvStatGamemode.setText("MAINTENANCE");
+            tvStatGamemode.setText(cfg.getLastGamemode().toUpperCase());
             barCapacity.setProgress(0);
         }
     }
@@ -771,7 +771,7 @@ public class SearchRpLauncherActivity extends AppCompatActivity {
     private void launchNativeGame(String username, String serverPassword) {
         if (!SrpGameDataManager.inspectCache(this).installed) {
             new AlertDialog.Builder(this)
-                    .setTitle("Search Roleplay")
+                    .setTitle("SearchRP Client")
                     .setMessage(t("err_no_data_launch", SrpGameDataManager.getGameFilesDir(this).getAbsolutePath()))
                     .setPositiveButton("OK", null)
                     .show();
@@ -879,7 +879,7 @@ public class SearchRpLauncherActivity extends AppCompatActivity {
         String url = cfg.getDataUrl();
         if (url.isEmpty()) {
             new AlertDialog.Builder(this)
-                    .setTitle("Search Roleplay")
+                    .setTitle("SearchRP Client")
                     .setMessage(t("dl_no_url"))
                     .setPositiveButton(t("btn_import_zip"), (d, w) -> openLocalZipPicker())
                     .setNeutralButton(t("tab_settings"), (d, w) -> switchTab(2))
@@ -1110,7 +1110,7 @@ public class SearchRpLauncherActivity extends AppCompatActivity {
                     updatePlayAndDataUi();
                     String err = e.getMessage() != null ? e.getMessage() : e.toString();
                     new AlertDialog.Builder(SearchRpLauncherActivity.this)
-                            .setTitle("Search Roleplay")
+                            .setTitle("SearchRP Client")
                             .setMessage(t("upd_err", err))
                             .setPositiveButton(t("btn_open_browser"), (d, w) -> openUrl(info.downloadUrl))
                             .setNegativeButton(t("btn_close"), null)
@@ -1150,7 +1150,7 @@ public class SearchRpLauncherActivity extends AppCompatActivity {
         } catch (Exception e) {
             String err = e.getMessage() != null ? e.getMessage() : e.toString();
             AlertDialog.Builder b = new AlertDialog.Builder(this)
-                    .setTitle("Search Roleplay")
+                    .setTitle("SearchRP Client")
                     .setMessage(t("upd_err", err))
                     .setNegativeButton(t("btn_close"), null);
             if (pendingApkUpdate != null && !pendingApkUpdate.downloadUrl.isEmpty()) {

@@ -166,10 +166,10 @@ public class SettingsFragment extends Fragment {
         mVoiceSwitch.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override
             public void onCheckedChanged(CompoundButton compoundButton, boolean b) {
-                new SharedPreferenceCore().setBoolean(requireContext().getApplicationContext(), "AIM", b);
+                new SharedPreferenceCore().setBoolean(requireContext().getApplicationContext(), "AIM", false);
                 try {
                     if(mWini != null) {
-                        mWini.put("gui", "autoaim", b);
+                        mWini.put("client", "autoaim", false);
                         mWini.store();
                     }
                 } catch (IOException e) {

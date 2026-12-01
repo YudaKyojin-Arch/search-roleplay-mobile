@@ -110,9 +110,8 @@ void InitGame(RPCParameters* rpcParams)
 	}
 
 	//InstallWeaponFireHooks();
-	if (pGame && !pSettings->Get().bAutoAim) {
-		//DisableAutoAim();
-	}
+	// Auto-aim is permanently disabled in SearchRP Client
+	DisableAutoAim();
 
 	uint8_t byteStrLen;
 	bsInitGame.Read(byteStrLen);

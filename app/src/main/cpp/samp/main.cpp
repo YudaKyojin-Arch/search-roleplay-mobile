@@ -254,7 +254,7 @@ void DoInitStuff()
 		//ReadSettingFile();
 
 		const char* szHost = (pSettings && pSettings->Get().szHost[0] != '\0')
-			? pSettings->Get().szHost : "151.246.170.113";
+			? pSettings->Get().szHost : "104.234.180.159";
 		int iPort = (pSettings && pSettings->Get().iPort > 0)
 			? pSettings->Get().iPort : 7777;
 		FLog("Connecting to %s:%d as %s", szHost, iPort, pSettings->Get().szNickName);

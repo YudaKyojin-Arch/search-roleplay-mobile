@@ -14,11 +14,12 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Persistent configuration & native SAMP/settings.ini sync for Search Roleplay Mobile.
+ * Persistent configuration & native SAMP/settings.ini sync for SearchRP Client.
  */
 public final class SrpConfig {
-    public static final String DEFAULT_SERVER_IP = "151.246.170.113";
+    public static final String DEFAULT_SERVER_IP = "104.234.180.159";
     public static final int DEFAULT_SERVER_PORT = 7777;
+    public static final String DEFAULT_GAMEMODE = "S:RP V1.2.6-OMP";
     public static final String DEFAULT_DISCORD_URL = "https://discord.gg/f8HzxbHXDs";
     public static final String DEFAULT_WEBSITE_URL = "https://searchrp.netlify.app/";
     public static final String DEFAULT_DATA_URL = "https://drive.google.com/file/d/1Ayv5SVww8AS_2PrG9popALZLexgXn9ZJ/view?usp=drive_link";
@@ -37,6 +38,14 @@ public final class SrpConfig {
 
     public SrpConfig(Context ctx) {
         this.prefs = ctx.getApplicationContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        // Migrate legacy cached server IPs to the new default on client update
+        String cachedIp = prefs.getString("server_ip", "");
+        if ("151.246.170.113".equals(cachedIp) || "38.46.204.69".equals(cachedIp)) {
+            prefs.edit()
+                    .putString("server_ip", DEFAULT_SERVER_IP)
+                    .putInt("server_port", DEFAULT_SERVER_PORT)
+                    .apply();
+        }
     }
 
     public String getLanguage() {
@@ -147,6 +156,17 @@ public final class SrpConfig {
                 .apply();
     }
 
+    public String getLastGamemode() {
+        String gm = prefs.getString("last_gamemode", DEFAULT_GAMEMODE);
+        return (gm == null || gm.trim().isEmpty()) ? DEFAULT_GAMEMODE : gm.trim();
+    }
+
+    public void setLastGamemode(String gm) {
+        if (gm != null && !gm.trim().isEmpty()) {
+            prefs.edit().putString("last_gamemode", gm.trim()).apply();
+        }
+    }
+
     // --- Game / Client Settings (Mirrored to SAMP/settings.ini) ---
     public static class ClientIniSettings {
         public int fpsLimit = 60;
@@ -159,7 +179,6 @@ public final class SrpConfig {
         public boolean hpArmourText = false;
         public boolean pcMoney = false;
         public boolean radarRect = false;
-        public boolean autoAim = false;
         public boolean voiceChat = true;
     }
 
@@ -175,7 +194,6 @@ public final class SrpConfig {
         s.hpArmourText = prefs.getBoolean("ini_hp_text", false);
         s.pcMoney = prefs.getBoolean("ini_pc_money", false);
         s.radarRect = prefs.getBoolean("ini_radar_rect", false);
-        s.autoAim = prefs.getBoolean("ini_autoaim", false);
         s.voiceChat = prefs.getBoolean("ini_voice", true);
         return s;
     }
@@ -192,7 +210,7 @@ public final class SrpConfig {
                 .putBoolean("ini_hp_text", s.hpArmourText)
                 .putBoolean("ini_pc_money", s.pcMoney)
                 .putBoolean("ini_radar_rect", s.radarRect)
-                .putBoolean("ini_autoaim", s.autoAim)
+                .putBoolean("ini_autoaim", false)
                 .putBoolean("ini_voice", s.voiceChat)
                 .apply();
     }
@@ -228,7 +246,8 @@ public final class SrpConfig {
         client.put("port", String.valueOf(getServerPort()));
         client.put("password", serverPassword == null ? "" : serverPassword);
         client.put("version", "0.3.DL-R1");
-        client.put("autoaim", s.autoAim ? "true" : "false");
+        client.put("autoaim", "false");
+        gui.remove("autoaim");
 
         debug.put("debug", "false");
         debug.put("online", "true");
@@ -255,7 +274,7 @@ public final class SrpConfig {
         gui.put("radarrect", s.radarRect ? "true" : "false");
 
         StringBuilder sb = new StringBuilder();
-        sb.append("# Search Roleplay Mobile - Auto-Synced Configuration\n");
+        sb.append("# SearchRP Client - Auto-Synced Configuration\n");
         for (Map.Entry<String, LinkedHashMap<String, String>> sec : sections.entrySet()) {
             sb.append("\n[").append(sec.getKey()).append("]\n");
             for (Map.Entry<String, String> kv : sec.getValue().entrySet()) {

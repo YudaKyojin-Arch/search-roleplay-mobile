@@ -85,16 +85,40 @@ void ApplyFPSPatch(uint8_t fps)
     FLog("New fps limit = %d", fps);
 }
 
+namespace {
+struct FreeAimAssistResult {
+    float x;
+    float y;
+};
+
+void* AutoAim_FindLockOnTargetNull() { return nullptr; }
+void  AutoAim_SetLockOnTargetNoOp(void*, void*) {}
+bool  AutoAim_IsLockOnModeFalse() { return false; }
+bool  AutoAim_IsFreeAimModeTrue() { return true; }
+FreeAimAssistResult AutoAim_GetFreeAimAssistanceZero(void*, void*) { return { 0.0f, 0.0f }; }
+} // namespace
+
 void DisableAutoAim()
 {
-    CHook::RET("_ZN10CPlayerPed22FindWeaponLockOnTargetEv"); // CPed::FindWeaponLockOnTarget
-    CHook::RET("_ZN10CPlayerPed26FindNextWeaponLockOnTargetEP7CEntityb"); // CPed::FindNextWeaponLockOnTarget
-    CHook::RET("_ZN4CPed21SetWeaponLockOnTargetEP7CEntity"); // CPed::SetWeaponLockOnTarget
+    static bool s_autoAimPatched = false;
+    if (s_autoAimPatched) return;
+    s_autoAimPatched = true;
+
+    CHook::Redirect("_ZN10CPlayerPed22FindWeaponLockOnTargetEv", &AutoAim_FindLockOnTargetNull);
+    CHook::Redirect("_ZN10CPlayerPed26FindNextWeaponLockOnTargetEP7CEntityb", &AutoAim_FindLockOnTargetNull);
+    CHook::Redirect("_ZN4CPed21SetWeaponLockOnTargetEP7CEntity", &AutoAim_SetLockOnTargetNoOp);
+    CHook::Redirect("_ZN14MobileSettings12IsLockOnModeEv", &AutoAim_IsLockOnModeFalse);
+    CHook::Redirect("_ZN14MobileSettings13IsFreeAimModeEv", &AutoAim_IsFreeAimModeTrue);
+    CHook::Redirect("_ZN4CPad20GetFreeAimAssistanceEP4CPed", &AutoAim_GetFreeAimAssistanceZero);
+    FLog("Auto-aim & lock-on permanently disabled.");
 }
 
 void ApplySAMPPatchesInGame()
 {
     FLog("Installing patches (ingame)..");
+
+    // Permanently disable GTA SA mobile lock-on and free-aim assist
+    DisableAutoAim();
 
     /* Разблокировка карты */
     // CTheZones::ZonesVisited[100]

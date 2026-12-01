@@ -35,7 +35,8 @@ CSettings::CSettings()
     length = reader.Get("client", "version", SAMP_VERSION).copy(m_Settings.szVersion, MAX_SETTINGS_STRING);
     m_Settings.szVersion[length] = '\0';
 	m_Settings.iPort = reader.GetInteger("client", "port", 7777);
-    m_Settings.bAutoAim = reader.GetBoolean("client", "autoaim", false);
+    // Auto-aim is permanently disabled in SearchRP Client (cannot be re-enabled via settings.ini)
+    m_Settings.bAutoAim = false;
 
 	// debug
 	m_Settings.bDebug = reader.GetBoolean("debug", "debug", false);

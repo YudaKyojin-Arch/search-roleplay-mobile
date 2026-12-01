@@ -18,7 +18,7 @@
         <ImageView
             android:layout_width="38dp"
             android:layout_height="38dp"
-            android:contentDescription="Search Roleplay"
+            android:contentDescription="SearchRP Client"
             android:src="@drawable/logo" />
 
         <LinearLayout
@@ -34,7 +34,7 @@
                 android:fontFamily="@font/bebas_neue"
                 android:includeFontPadding="false"
                 android:letterSpacing="0.04"
-                android:text="SEARCH ROLEPLAY"
+                android:text="SEARCHRP CLIENT"
                 android:textColor="@color/srp_text_main"
                 android:textSize="22sp" />
 
@@ -387,7 +387,7 @@
                                     android:ellipsize="end"
                                     android:fontFamily="@font/bebas_neue"
                                     android:maxLines="1"
-                                    android:text="ROLEPLAY"
+                                    android:text="S:RP V1.2.6-OMP"
                                     android:textColor="@color/srp_gold"
                                     android:textSize="22sp" />
                             </LinearLayout>
@@ -426,7 +426,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
                                 android:fontFamily="monospace"
-                                android:text="151.246.170.113:7777"
+                                android:text="104.234.180.159:7777"
                                 android:textColor="@color/srp_text_main"
                                 android:textSize="12.5sp"
                                 android:textStyle="bold" />
@@ -1160,15 +1160,6 @@
                         android:textSize="13sp" />
 
                     <androidx.appcompat.widget.SwitchCompat
-                        android:id="@+id/sw_autoaim"
-                        android:layout_width="match_parent"
-                        android:layout_height="40dp"
-                        android:fontFamily="@font/barlow_medium"
-                        android:text="Mobile Auto-Aim"
-                        android:textColor="@color/srp_text_main"
-                        android:textSize="13sp" />
-
-                    <androidx.appcompat.widget.SwitchCompat
                         android:id="@+id/sw_voice"
                         android:layout_width="match_parent"
                         android:layout_height="40dp"
@@ -1360,7 +1351,7 @@
                         android:layout_marginTop="10dp"
                         android:fontFamily="monospace"
                         android:gravity="center"
-                        android:text="Search Roleplay Mobile v1.0.0  •  ARM32 + ARM64"
+                        android:text="SearchRP Client v1.0.18  •  ARM32 + ARM64"
                         android:textColor="@color/srp_text_muted"
                         android:textSize="10.5sp" />
                 </LinearLayout>

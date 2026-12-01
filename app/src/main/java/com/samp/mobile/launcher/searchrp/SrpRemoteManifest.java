@@ -54,7 +54,7 @@ public final class SrpRemoteManifest {
         ManifestBundle relBundle = releaseJson != null ? parseMobileManifest(releaseJson) : null;
         ManifestBundle rawBundle = rawJson != null ? parseMobileManifest(rawJson) : null;
 
-        ManifestBundle best = pickBestBundle(relBundle, rawBundle);
+        ManifestBundle best = mergeBundles(relBundle, rawBundle);
         if (best != null) {
             return best;
         }
@@ -73,17 +73,35 @@ public final class SrpRemoteManifest {
         return null;
     }
 
-    private static ManifestBundle pickBestBundle(ManifestBundle a, ManifestBundle b) {
-        if (a == null) return b;
-        if (b == null) return a;
-        int codeA = (a.apk != null) ? a.apk.versionCode : 0;
-        int codeB = (b.apk != null) ? b.apk.versionCode : 0;
-        if (codeB > codeA) return b;
-        if (codeA > codeB) return a;
-        if (a.apk != null && b.apk != null && compareSemver(b.apk.version, a.apk.version) > 0) {
-            return b;
+    private static ManifestBundle mergeBundles(ManifestBundle rel, ManifestBundle raw) {
+        if (rel == null) return raw;
+        if (raw == null) return rel;
+
+        // Prefer live main branch manifest_mobile.json (raw) for remote_config (IP/port/links/announcement)
+        // so server IP changes on GitHub take effect immediately without waiting for a new APK release.
+        ManifestBundle out = new ManifestBundle();
+        out.serverIp = !raw.serverIp.isEmpty() ? raw.serverIp : rel.serverIp;
+        out.serverPort = raw.serverPort > 0 ? raw.serverPort : rel.serverPort;
+        out.discordUrl = !raw.discordUrl.isEmpty() ? raw.discordUrl : rel.discordUrl;
+        out.websiteUrl = !raw.websiteUrl.isEmpty() ? raw.websiteUrl : rel.websiteUrl;
+        out.androidDataUrl = !raw.androidDataUrl.isEmpty() ? raw.androidDataUrl : rel.androidDataUrl;
+        out.ucpVerify = !raw.ucpVerify.isEmpty() ? raw.ucpVerify : rel.ucpVerify;
+        out.ucpPanel = !raw.ucpPanel.isEmpty() ? raw.ucpPanel : rel.ucpPanel;
+        out.announcement = (raw.announcement != null && raw.announcement.enabled) ? raw.announcement : rel.announcement;
+
+        // For APK metadata, pick whichever has the higher versionCode/semver; on ties prefer rel because CI populates sha256 there.
+        int codeRel = (rel.apk != null) ? rel.apk.versionCode : 0;
+        int codeRaw = (raw.apk != null) ? raw.apk.versionCode : 0;
+        if (codeRaw > codeRel) {
+            out.apk = raw.apk;
+        } else if (codeRel > codeRaw) {
+            out.apk = rel.apk;
+        } else if (rel.apk != null && raw.apk != null && compareSemver(raw.apk.version, rel.apk.version) > 0) {
+            out.apk = raw.apk;
+        } else {
+            out.apk = rel.apk != null ? rel.apk : raw.apk;
         }
-        return a;
+        return out;
     }
 
     private static ManifestBundle fetchFromGithubReleasesApi() {
