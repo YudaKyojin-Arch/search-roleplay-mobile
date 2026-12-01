@@ -455,10 +455,11 @@ float CGame::FindGroundZForCoord(float fX, float fY, float fZ)
     ScriptCommand(&get_ground_z, fX, fY, fZ, &fGroundZ);
     return fGroundZ;
 }
+extern void DisableAutoAim();
+
 // 0.3.7
 void CGame::DisableAutoAim()
 {
-	extern void DisableAutoAim();
 	::DisableAutoAim();
 }
 
@@ -466,7 +467,6 @@ void CGame::DisableAutoAim()
 void CGame::EnabledAutoAim()
 {
 	// Auto-aim is permanently disabled in SearchRP Client
-	extern void DisableAutoAim();
 	::DisableAutoAim();
 }
 // 0.3.7
