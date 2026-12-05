@@ -38,15 +38,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/**
- * Official Search Roleplay Mobile All-in-One Launcher & OpenMP/SA-MP Client Entrypoint.
- * Features:
- * - GTA San Andreas Noir UI with live EN / ID switching
- * - Real SA-MP/OpenMP UDP status query + automatic Server Password gate
- * - Zero-ZArchiver in-app GTA SA 2.10 data cache downloader & smart ZIP extractor
- * - Real SAMP/settings.ini gameplay & HUD configurator
- * - Remote Config & GitHub Releases APK Auto-Updater with SHA-256 verification
- */
 public class SearchRpLauncherActivity extends AppCompatActivity {
 
     private static final long AUTO_REFRESH_MS = 30_000L;
@@ -78,14 +69,12 @@ public class SearchRpLauncherActivity extends AppCompatActivity {
     private boolean hasPromptedUpdateDialog = false;
     private SrpRemoteManifest.AnnouncementInfo activeAnnouncement = null;
 
-    // Header & Navigation
     private TextView tvBrandSub, btnLangEn, btnLangId;
     private ScrollView mainScroll;
     private View tabHome, tabUcp, tabSettings;
     private ImageView navHomeIco, navUcpIco, navSettingsIco;
     private TextView navHomeLbl, navUcpLbl, navSettingsLbl;
 
-    // Home views
     private View bannerNotice;
     private TextView bannerNoticeTag, bannerNoticeMsg, bannerNoticeAction;
     private LinearLayout pillStatus, pillHeroLocked, btnRefresh, rowCopyIp, badgePwHome, btnPlay;
@@ -103,11 +92,9 @@ public class SearchRpLauncherActivity extends AppCompatActivity {
     private TextView tvDlStats, btnDlCancel;
     private TextView tvHomeDiscord, tvHomeWebsite;
 
-    // UCP Guide views
     private TextView tvUcpTitle, tvUcpSub, tvS1T, tvS1D, tvS2T, tvS2D, tvS3T, tvS3D, tvS4T, tvS4D;
     private TextView btnUcpCopy, btnUcpDiscord;
 
-    // Settings views
     private TextView tvCfgTitle, tvCfgSecPerf, lblCfgFps, lblCfgChat, lblCfgFont, tvChatVal, tvFontVal;
     private TextView fps30, fps60, fps90, fps120;
     private SwitchCompat swFpsCounter, swAndroidKb, swFirstPerson, swCutout, swHpText, swPcMoney, swRadarRect, swVoice;
@@ -134,7 +121,6 @@ public class SearchRpLauncherActivity extends AppCompatActivity {
         cfg = new SrpConfig(this);
         lang = cfg.getLanguage();
 
-        // Ensure default SAMP/settings.ini exists in Android/data/com.searchroleplay.mobile/files/
         ConfigValidator.validateConfigFiles(this);
 
         bindViews();
@@ -144,7 +130,6 @@ public class SearchRpLauncherActivity extends AppCompatActivity {
         switchTab(0);
         refreshCacheStatus();
 
-        // Start GPU detection + live server query + remote manifest sync
         detectGpuAsync();
         refreshServerStatus(true);
         fetchRemoteManifestAsync(false);
@@ -539,7 +524,6 @@ public class SearchRpLauncherActivity extends AppCompatActivity {
         toast(t("cfg_saved"));
     }
 
-    // ==================== LIVE UDP SERVER QUERY ====================
     private void refreshServerStatus(boolean showChecking) {
         if (isQuerying) return;
         isQuerying = true;
@@ -616,7 +600,6 @@ public class SearchRpLauncherActivity extends AppCompatActivity {
         }
     }
 
-    // ==================== CACHE STATUS & PLAY LAUNCH FLOW ====================
     private void refreshCacheStatus() {
         bgExec.execute(() -> {
             SrpGameDataManager.CacheStatus st = SrpGameDataManager.inspectCache(this);
@@ -971,7 +954,6 @@ public class SearchRpLauncherActivity extends AppCompatActivity {
             return;
         }
 
-        // Ensure GPU *.RENAME.* textures, SAMP/fonts/arial_bold.ttf, and case-sensitive files are repaired before launch
         SrpGameDataManager.prepareAndRepairCache(this, getResolvedGpuExt());
         cfg.syncSettingsIni(this, username, serverPassword);
         try {
@@ -982,7 +964,6 @@ public class SearchRpLauncherActivity extends AppCompatActivity {
         }
     }
 
-    // ==================== GAME DATA DOWNLOADER & LOCAL ZIP IMPORTER ====================
     private void openLocalZipPicker() {
         if (isDownloading) return;
         try {
@@ -1151,7 +1132,6 @@ public class SearchRpLauncherActivity extends AppCompatActivity {
         ));
     }
 
-    // ==================== REMOTE MANIFEST & APK AUTO-UPDATER ====================
     private void fetchRemoteManifestAsync(boolean manualCheck) {
         bgExec.execute(() -> {
             SrpRemoteManifest.ManifestBundle bundle = SrpRemoteManifest.fetch();
@@ -1357,7 +1337,6 @@ public class SearchRpLauncherActivity extends AppCompatActivity {
         }
     }
 
-    // ==================== HELPERS ====================
     private void showSampLogDialog() {
         bgExec.execute(() -> {
             String log = SrpGameDataManager.readTailLog(this, 140);

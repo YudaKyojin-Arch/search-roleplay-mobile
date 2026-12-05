@@ -51,7 +51,6 @@
                 android:resource="@xml/provider_paths" />
         </provider>
 
-        <!-- Official Search Roleplay Mobile Noir Launcher Entrypoint -->
         <activity
             android:name="com.samp.mobile.launcher.searchrp.SearchRpLauncherActivity"
             android:exported="true"
@@ -65,7 +64,6 @@
             </intent-filter>
         </activity>
 
-        <!-- Native GTA SA + SA-MP/OpenMP ARM32 & ARM64 Game Activity -->
         <activity
             android:name="com.samp.mobile.game.SAMP"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize|uiMode"

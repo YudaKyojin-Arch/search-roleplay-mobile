@@ -36,10 +36,7 @@ extern char* g_pszStorage;
 
 namespace
 {
-// ============================================================================
-// Constants & Limits
-// ============================================================================
-constexpr size_t   kMaxModelFileSizeBytes   = 64u * 1024u * 1024u; // 64 MB safety cap
+constexpr size_t   kMaxModelFileSizeBytes   = 64u * 1024u * 1024u;
 constexpr size_t   kMaxConcurrentRequests   = 4;
 constexpr uint32_t kDownloadTimeoutMs       = 90000;
 constexpr uint32_t kBatchIdleGraceMs        = 2500;
@@ -50,27 +47,21 @@ constexpr int32_t  kFallbackPedModel        = 0;
 constexpr int32_t  kMinDynamicSlot          = 1000;
 constexpr int32_t  kMaxDynamicSlot          = 19999;
 
-// RenderWare chunk IDs
 constexpr uint32_t kRwIdStruct          = 0x0001;
 constexpr uint32_t kRwIdClump           = 0x0010;
 constexpr uint32_t kRwIdTextureNative   = 0x0015;
 constexpr uint32_t kRwIdTexDictionary   = 0x0016;
 constexpr uint32_t kRwIdNodeName        = 0x0253F2FEu;
 
-// RenderWare D3D platform IDs
 constexpr uint32_t kRwPlatformD3D8      = 8;
 constexpr uint32_t kRwPlatformD3D9      = 9;
 
-// D3D FourCC codes (little-endian)
-constexpr uint32_t kFourCcDxt1          = 0x31545844u; // 'DXT1'
-constexpr uint32_t kFourCcDxt2          = 0x32545844u; // 'DXT2' (premultiplied DXT3)
-constexpr uint32_t kFourCcDxt3          = 0x33545844u; // 'DXT3'
-constexpr uint32_t kFourCcDxt4          = 0x34545844u; // 'DXT4' (premultiplied DXT5)
-constexpr uint32_t kFourCcDxt5          = 0x35545844u; // 'DXT5'
+constexpr uint32_t kFourCcDxt1          = 0x31545844u;
+constexpr uint32_t kFourCcDxt2          = 0x32545844u;
+constexpr uint32_t kFourCcDxt3          = 0x33545844u;
+constexpr uint32_t kFourCcDxt4          = 0x34545844u;
+constexpr uint32_t kFourCcDxt5          = 0x35545844u;
 
-// ============================================================================
-// Internal Data Structures
-// ============================================================================
 struct FileKey
 {
     uint8_t  type; // FILE_TYPE_DFF or FILE_TYPE_TXD
@@ -149,29 +140,23 @@ struct DecodedTxdCache
     bool triedLoad = false;
 };
 
-// ============================================================================
-// Static Module State (Main Thread except s_httpMutex / s_httpResults)
-// ============================================================================
 std::string s_cacheDir;
 bool s_initialized = false;
 int32_t s_currentVirtualWorld = 0;
 
-// Keyed by server newId; vector supports multiple virtualWorld variants for the same newId.
 std::unordered_map<int32_t, std::vector<CustomModelEntry>> s_modelsByServerId;
-std::unordered_map<int32_t, std::pair<int32_t, int32_t>>   s_slotOwner; // internalSlot -> { serverModelId, virtualWorld }
-std::unordered_set<int32_t>                                s_customSlots; // all slots ever allocated to custom models
+std::unordered_map<int32_t, std::pair<int32_t, int32_t>>   s_slotOwner;
+std::unordered_set<int32_t>                                s_customSlots;
 
-// Reusable allocated CModelInfo slots so GMX/reconnect never exhausts bump-allocated CStore pools
+// Reuse slots across reconnect/GMX so bump-allocated CStore pools don't fill up.
 std::vector<int32_t> s_reusablePedSlots;
 std::vector<int32_t> s_reusableObjSlots;
 int32_t s_nextScanSlot = kMaxDynamicSlot;
 
-// Download & TXD caches
 std::unordered_map<FileKey, FileTask, FileKeyHash> s_files;
 std::deque<FileKey> s_downloadQueue;
-std::unordered_map<uint32_t, DecodedTxdCache> s_txdCache; // txdCrc -> decoded RwTexture map
+std::unordered_map<uint32_t, DecodedTxdCache> s_txdCache;
 
-// Batch completion tracking
 int32_t  s_expectedBatchCount = 0;
 int32_t  s_receivedBatchCount = 0;
 uint32_t s_lastModelInfoTick  = 0;
@@ -179,17 +164,12 @@ bool     s_batchActive        = false;
 bool     s_finishedSent       = false;
 uint32_t s_lastProgressChatTick = 0;
 
-// Thread-safe HTTP completion queue
 std::mutex s_httpMutex;
 std::vector<HttpResult> s_httpResults;
 
-// Temporary texture-find interceptor state (main thread only)
 const std::unordered_map<std::string, RwTexture*>* s_activeTxdMap = nullptr;
 RwTextureCallBackFind s_prevFindCallback = nullptr;
 
-// ============================================================================
-// Utilities: String, Path, File I/O, CRC32
-// ============================================================================
 std::string ToLowerAscii(const char* str)
 {
     if (!str) return {};
@@ -335,10 +315,6 @@ const uint32_t* GetCrc32Table()
     return table;
 }
 
-// ============================================================================
-// Software DXT1 / DXT3 / DXT5 + Uncompressed PC RenderWare TXD Decoder
-// Decodes PC D3D8/D3D9 textures into RGBA8888 for Android GLES RwRaster
-// ============================================================================
 inline void UnpackRgb565(uint16_t c, uint8_t& r, uint8_t& g, uint8_t& b)
 {
     uint8_t r5 = static_cast<uint8_t>((c >> 11) & 0x1F);
@@ -577,8 +553,7 @@ RwTexture* CreateRwTextureFromRgba(const char* texName, const char* maskName, in
     int curH = height;
     std::vector<uint8_t> scaled;
 
-    // Cap decoded 0.3.DL RGBA textures (256px on 32-bit for 2 GB RAM devices, 1024px on 64-bit)
-    // using 2x box halving first for clean downsampling.
+    // Cap texture size to avoid OOM on 32-bit 2GB devices.
     constexpr int kMaxDim = VER_x32 ? 256 : 1024;
     while (curW > kMaxDim || curH > kMaxDim)
     {
@@ -610,8 +585,7 @@ RwTexture* CreateRwTextureFromRgba(const char* texName, const char* maskName, in
         curH = nextH;
     }
 
-    // Ensure power-of-two dimensions: GTA SA Mobile's _rwOpenGLRasterSetImage copies img->width x img->height
-    // directly into raster without resampling, so NPOT images overflow smaller power-of-two rasters and SIGSEGV.
+    // _rwOpenGLRasterSetImage copies raw dimensions without resampling; NPOT images overflow smaller rasters.
     int pow2W = NextPow2Clamped(curW, kMaxDim);
     int pow2H = NextPow2Clamped(curH, kMaxDim);
     if (pow2W != curW || pow2H != curH)
@@ -629,7 +603,7 @@ RwTexture* CreateRwTextureFromRgba(const char* texName, const char* maskName, in
 
     RwInt32 rw = 0, rh = 0, rd = 0, rflags = 0;
     RwImageFindRasterFormat(img, rwRASTERTYPETEXTURE, &rw, &rh, &rd, &rflags);
-    // Only mip level 0 is uploaded; strip mipmap flags so PowerVR/GLES2 never generates or samples broken mip chains.
+    // Only mip 0 is uploaded; strip mipmap flags so PowerVR/GLES2 won't sample broken mips.
     rflags &= ~(rwRASTERFORMATMIPMAP | rwRASTERFORMATAUTOMIPMAP);
     if (rw <= 0 || rh <= 0 || rw > 4096 || rh > 4096)
     {
@@ -637,7 +611,6 @@ RwTexture* CreateRwTextureFromRgba(const char* texName, const char* maskName, in
         return nullptr;
     }
 
-    // Strictly enforce img->width == rw && img->height == rh before RwRasterSetFromImage.
     if (rw != curW || rh != curH)
     {
         RwImageDestroy(img);
@@ -681,7 +654,6 @@ RwTexture* CreateRwTextureFromRgba(const char* texName, const char* maskName, in
     }
 
     uint32_t filterMode = filterFlags & 0xFFu;
-    // CreateRwTextureFromRgba only uploads mip level 0; clamp mipmap filters so GLES/PowerVR never samples incomplete mipmaps as black.
     if (filterMode == rwFILTERNEAREST || filterMode == rwFILTERMIPNEAREST)
         filterMode = rwFILTERNEAREST;
     else
@@ -1103,9 +1075,6 @@ DecodedTxdCache& GetOrLoadTxdCache(uint32_t txdCrc, const std::string& txdPath)
     return cache;
 }
 
-// ============================================================================
-// Temporary RwTextureFindCallBack Scope Guard during Custom DFF Load
-// ============================================================================
 RwTexture* LookupTextureInMap(const std::unordered_map<std::string, RwTexture*>& texMap, const char* rawName)
 {
     if (!rawName || !rawName[0] || texMap.empty()) return nullptr;
@@ -1115,7 +1084,6 @@ RwTexture* LookupTextureInMap(const std::unordered_map<std::string, RwTexture*>&
     if (it != texMap.end() && it->second)
         return it->second;
 
-    // Trim surrounding whitespace if present
     size_t start = 0;
     while (start < key.size() && std::isspace(static_cast<unsigned char>(key[start]))) ++start;
     size_t end = key.size();
@@ -1128,7 +1096,6 @@ RwTexture* LookupTextureInMap(const std::unordered_map<std::string, RwTexture*>&
             return it->second;
     }
 
-    // Strip common image extensions some exporters bake into DFF material texture names
     static const char* kExts[] = { ".bmp", ".png", ".tga", ".dds", ".jpg" };
     for (const char* ext : kExts)
     {
@@ -1219,9 +1186,6 @@ struct ScopedCustomTextureFind
     }
 };
 
-// ============================================================================
-// DFF Frame NodeName Sanitizer (prevents 24-byte heap/stack overflow in libGTASA)
-// ============================================================================
 void WriteU32LE(uint8_t* p, uint32_t v)
 {
     p[0] = static_cast<uint8_t>(v & 0xFFu);
@@ -1270,9 +1234,7 @@ void SanitizeNodeNamePayload(const uint8_t* body, size_t bodySize, std::string& 
         ++effLen;
     }
 
-    // GTA SA NodeNameStreamRead stores into a 24-byte RwFrame slot, while
-    // CFileLoader::SetRelatedModelInfoCB & FindRelatedModelInfoCB pass char name[20]
-    // (21 bytes before the ARM32 stack canary). Clamp strictly to <= 19 chars so both are safe.
+    // SetRelatedModelInfoCB uses char name[20] on the stack; clamp to 19 chars.
     if (effLen <= 19u)
     {
         outName.assign(reinterpret_cast<const char*>(body), effLen);
@@ -1374,9 +1336,6 @@ void SanitizeDffNodeNamesInPlace(std::vector<uint8_t>& dffBytes, uint32_t dffCrc
     }
 }
 
-// ============================================================================
-// Virtual-World-Aware Model Lookup & Live Entity Hot-Refresh
-// ============================================================================
 CustomModelEntry* FindActiveModelEntry(int32_t serverId)
 {
     auto it = s_modelsByServerId.find(serverId);
@@ -1454,9 +1413,6 @@ void RefreshWorldEntitiesForModel(int32_t serverModelId)
     }
 }
 
-// ============================================================================
-// Internal GTA SA Slot Allocation & Engine Model Loader
-// ============================================================================
 int32_t AllocateInternalSlot(uint8_t modelType, bool& outReusedExistingInfo)
 {
     outReusedExistingInfo = false;
@@ -1525,16 +1481,12 @@ bool LoadCustomModelIntoEngine(CustomModelEntry& entry)
     FLog("0.3.DL: loading model serverId=%d (type=%u, vw=%d, base=%d, dff=%08X[%zu], txd=%08X)",
          entry.newId, entry.type, entry.virtualWorld, entry.baseId, entry.dffCrc, dffBytes.size(), entry.txdCrc);
 
-    // Clamp oversized RW Frame NodeName (0x0253F2FE) chunks to <= 19 bytes before ConvertBufferToObject
-    // to prevent heap overflow in NodeNameStreamRead and stack canary SIGABRT in SetRelatedModelInfoCB (char name[20]).
     SanitizeDffNodeNamesInPlace(dffBytes, entry.dffCrc);
 
-    // Pad DFF to STREAMING_SECTOR_SIZE (2048 bytes) for CStreaming::ConvertBufferToObject
     size_t paddedSize = ((dffBytes.size() + STREAMING_SECTOR_SIZE - 1u) / STREAMING_SECTOR_SIZE) * STREAMING_SECTOR_SIZE;
     if (paddedSize == 0) paddedSize = STREAMING_SECTOR_SIZE;
     dffBytes.resize(paddedSize, 0);
 
-    // Load TXD textures (optional if txdCrc == 0 or TXD failed — model can still fall back to vanilla textures)
     const std::unordered_map<std::string, RwTexture*>* texMap = nullptr;
     if (entry.txdCrc != 0)
     {
@@ -1547,7 +1499,6 @@ bool LoadCustomModelIntoEngine(CustomModelEntry& entry)
         }
     }
 
-    // Allocate or reuse internal GTA SA model slot (< 20000)
     bool reusedInfo = false;
     int32_t slot = entry.internalSlot;
     if (slot < 0)
@@ -1609,8 +1560,7 @@ bool LoadCustomModelIntoEngine(CustomModelEntry& entry)
         CPedModelInfo* basePed = baseMi->AsPedModelInfoPtr();
         pedMi->m_nTxdIndex         = (basePed->m_nTxdIndex >= 0 && basePed->m_nTxdIndex < TOTAL_TXD_MODEL_IDS) ? basePed->m_nTxdIndex : 0;
         pedMi->m_nAlpha            = 255;
-        // Clear bHasBeenPreRendered (bit 0), bDoWeOwnTheColModel (bit 5), and bOwnsCollisionModel (bit 11):
-        // CClumpModelInfo::DeleteRwObject checks bit 11 before freeing borrowed m_pColModel.
+        // Clear collision-ownership bits so DeleteRwObject won't free borrowed m_pColModel.
         pedMi->m_nFlags            = basePed->m_nFlags & static_cast<uint16_t>(~((1u << 0) | (1u << 5) | (1u << 11)));
         pedMi->m_pColModel         = basePed->m_pColModel;
         pedMi->m_fDrawDistance     = (basePed->m_fDrawDistance > 1.0f) ? basePed->m_fDrawDistance : 300.0f;
@@ -1620,8 +1570,7 @@ bool LoadCustomModelIntoEngine(CustomModelEntry& entry)
         pedMi->m_nStatType         = basePed->m_nStatType;
         pedMi->m_nCarsCanDriveMask = basePed->m_nCarsCanDriveMask;
         pedMi->m_nPedFlags         = basePed->m_nPedFlags;
-        // MUST be nullptr: CPedModelInfo::SetClump allocates a dedicated hit-col model when null,
-        // whereas copying basePed->m_pHitColModel causes a double-free SIGSEGV in CPedModelInfo::DeleteRwObject!
+        // Leave null so SetClump allocates its own hit-col instead of double-freeing basePed's.
         pedMi->m_pHitColModel      = nullptr;
         pedMi->m_nRadio1           = basePed->m_nRadio1;
         pedMi->m_nRadio2           = basePed->m_nRadio2;
@@ -1646,8 +1595,6 @@ bool LoadCustomModelIntoEngine(CustomModelEntry& entry)
                 CStreaming::RequestModel(ifpModelId, STREAMING_KEEP_IN_MEMORY | STREAMING_PRIORITY_REQUEST);
                 CStreaming::LoadAllRequestedModels(true);
             }
-            // If the IFP is still unavailable (e.g. missing from IMG), fall back to default ped anims
-            // so CStreaming::ConvertBufferToObject does not reject the custom skin.
             if (!CStreaming::GetInfo(ifpModelId).IsLoaded())
             {
                 FLog("0.3.DL: anim IFP %d unavailable for serverId=%d (base=%d), using default ped anims",
@@ -1692,13 +1639,12 @@ bool LoadCustomModelIntoEngine(CustomModelEntry& entry)
 
         objMi->m_nTxdIndex     = (baseMi && baseMi->m_nTxdIndex >= 0 && baseMi->m_nTxdIndex < TOTAL_TXD_MODEL_IDS) ? baseMi->m_nTxdIndex : 0;
         objMi->m_nAlpha        = 255;
-        // Keep only safe atomic render flags (drawLast/additive/noZWrite/noShadows/backfaceCulled = 0x005E)
-        // when baseId is an atomic model; never copy bHasBeenPreRendered, bIsLod, collision-ownership, or non-atomic bits.
+        // Keep only atomic render flags (0x005E); strip LOD and collision-ownership bits.
         if (baseMi && baseMi->GetModelType() == MODEL_INFO_ATOMIC)
             objMi->m_nFlags    = baseMi->m_nFlags & static_cast<uint16_t>(0x005Eu);
         else
-            objMi->m_nFlags    = static_cast<uint16_t>(1u << 6); // bIsBackfaceCulled
-        objMi->m_pColModel     = nullptr; // Let embedded DFF COL populate if present
+            objMi->m_nFlags    = static_cast<uint16_t>(1u << 6);
+        objMi->m_pColModel     = nullptr;
         float baseDrawDist     = (baseMi && baseMi->m_fDrawDistance > 10.0f) ? baseMi->m_fDrawDistance : 300.0f;
         objMi->m_fDrawDistance = std::max(300.0f, baseDrawDist);
 
@@ -1711,16 +1657,13 @@ bool LoadCustomModelIntoEngine(CustomModelEntry& entry)
         mi = objMi;
     }
 
-    // Ensure the model's TXD streaming slot is marked LOADED before ConvertBufferToObject:
-    // GTA SA's ConvertBufferToObject aborts immediately if CStreaming::GetInfo(TXDToModelId(m_nTxdIndex)) is not loaded,
-    // and RequestTxdModel is bypassed on Android's TextureDatabaseRuntime streaming path.
+    // ConvertBufferToObject aborts if the model's TXD slot isn't marked loaded.
     if (mi->m_nTxdIndex < 0 || mi->m_nTxdIndex >= TOTAL_TXD_MODEL_IDS)
     {
         mi->m_nTxdIndex = 0;
     }
     CStreaming::GetInfo(TXDToModelId(mi->m_nTxdIndex)).m_nLoadState = LOADSTATE_LOADED;
 
-    // Prepare CStreamingInfo for ConvertBufferToObject
     CStreamingInfo& info = CStreaming::GetInfo(slot);
     if (info.InList())
     {
@@ -1736,8 +1679,7 @@ bool LoadCustomModelIntoEngine(CustomModelEntry& entry)
     info.m_nLoadState     = LOADSTATE_NOT_LOADED;
 
     bool converted = false;
-    // Custom 0.3.DL models are permanently resident (never evicted by CStreaming::RemoveModel),
-    // so exclude their DFF size from CStreaming::ms_memoryUsed to avoid starving vanilla map streaming.
+    // Exclude permanent custom DFFs from ms_memoryUsed so map streaming isn't starved.
     const size_t streamingMemUsedBefore = CStreaming::ms_memoryUsed;
     {
         ScopedCustomTextureFind texGuard(texMap);
@@ -1771,8 +1713,7 @@ bool LoadCustomModelIntoEngine(CustomModelEntry& entry)
         return false;
     }
 
-    // For custom objects without an embedded DFF COL chunk, borrow a valid collision model (non-owning)
-    // so CRenderer has a valid bounding sphere and never culls the object.
+    // Borrow a non-owning collision model if the DFF has no embedded COL so CRenderer won't cull it.
     if (entry.type == CCustomModels::MODEL_TYPE_SIMPLE && mi->m_pColModel == nullptr)
     {
         CColModel* fallbackCol = (baseMi && baseMi->m_pColModel) ? baseMi->m_pColModel : nullptr;
@@ -1807,14 +1748,10 @@ bool LoadCustomModelIntoEngine(CustomModelEntry& entry)
     FLog("0.3.DL: loaded model serverId=%d -> slot=%d (type=%u, vw=%d, base=%d, dff=%08X, txd=%08X)",
          entry.newId, slot, entry.type, entry.virtualWorld, entry.baseId, entry.dffCrc, entry.txdCrc);
 
-    // Hot-swap any entities/previews/sprites that spawned before this custom model finished loading
     RefreshWorldEntitiesForModel(entry.newId);
     return true;
 }
 
-// ============================================================================
-// Download Queue Helpers
-// ============================================================================
 void EnqueueFileIfNeeded(uint8_t fileType, uint32_t crc, uint32_t expectedSize)
 {
     if (crc == 0) return;
@@ -2127,11 +2064,8 @@ void CheckDownloadTimeouts()
     }
 }
 
-} // anonymous namespace
+}
 
-// ============================================================================
-// Public CCustomModels API
-// ============================================================================
 uint32_t CCustomModels::CalcCrc32(const uint8_t* data, size_t len)
 {
     const uint32_t* table = GetCrc32Table();
@@ -2555,13 +2489,9 @@ void CCustomModels::Process(RakClientInterface* pRakClient)
 {
     if (!s_initialized) return;
 
-    // 1. Drain completed HTTP downloads from Java worker threads
     ProcessCompletedHttpDownloads();
-
-    // 2. Check timeouts on active transfers
     CheckDownloadTimeouts();
 
-    // 3. Dispatch pending file requests up to concurrency cap
     if (pRakClient)
     {
         size_t active = CountActiveDownloads();
@@ -2579,7 +2509,6 @@ void CCustomModels::Process(RakClientInterface* pRakClient)
         }
     }
 
-    // 4. Progress status in chat (rate-limited every 2.5s while downloading)
     if (s_batchActive && !s_finishedSent && pUI && pUI->chat())
     {
         size_t incomplete = CountIncompleteFiles();
@@ -2593,7 +2522,6 @@ void CCustomModels::Process(RakClientInterface* pRakClient)
         }
     }
 
-    // 5. Load ready models into GTA SA engine (throttled per frame to keep UI smooth)
     int loadedThisFrame = 0;
     for (auto& kv : s_modelsByServerId)
     {
@@ -2609,7 +2537,6 @@ void CCustomModels::Process(RakClientInterface* pRakClient)
         }
     }
 
-    // 6. Send FinishedDownloading (RPC 184) once batch announcements, downloads, and engine loads complete
     if (s_batchActive && !s_finishedSent && pRakClient)
     {
         uint32_t now = GetTickCount();
@@ -2761,8 +2688,7 @@ RwTexture* CCustomModels::FindCustomTexture(int32_t modelId, const char* txdName
         return LookupTextureInMap(cache.textures, textureName);
     };
 
-    // 1. Direct lookup via explicit 0.3.DL server model ID (-30000..-1000 or 20001..30000).
-    // Never treat -1 (0xFFFF, standard SA-MP "no model") or 0 as a custom model ID.
+    // Explicit custom server model ID; ignore -1 (no model) and 0.
     if (isCustomServerId(modelId))
     {
         if (RwTexture* tex = findInModelEntry(FindActiveModelEntry(modelId)))
@@ -2772,16 +2698,15 @@ RwTexture* CCustomModels::FindCustomTexture(int32_t modelId, const char* txdName
         }
     }
 
-    // 2. Parse SA-MP 0.3.DL "mdl-<id>:<texname>" syntax (e.g. "mdl-2000:logo" -> -2000, "mdl-20001:icon" -> 20001)
+    // "mdl-<id>:<texname>" syntax (checks negative object ID first, then positive skin ID).
     if (txdName && strncasecmp(txdName, "mdl-", 4) == 0)
     {
         const char* numStr = txdName + 4;
-        if (*numStr == '-') ++numStr; // tolerate accidental "mdl--2000"
+        if (*numStr == '-') ++numStr;
         char* endPtr = nullptr;
         long parsed = strtol(numStr, &endPtr, 10);
         if (endPtr != numStr && parsed > 0 && parsed <= 30000)
         {
-            // SA-MP 0.3.DL uses mdl-2000 for AddSimpleModel(..., -2000, ...); also check +parsed for skins
             int32_t candidates[2] = { -static_cast<int32_t>(parsed), static_cast<int32_t>(parsed) };
             for (int32_t candId : candidates)
             {
@@ -2794,7 +2719,6 @@ RwTexture* CCustomModels::FindCustomTexture(int32_t modelId, const char* txdName
         }
     }
 
-    // 3. Search all already-decoded custom TXD caches (zero disk I/O or extra VRAM decode)
     for (auto& kv : s_txdCache)
     {
         if (RwTexture* tex = LookupTextureInMap(kv.second.textures, textureName))

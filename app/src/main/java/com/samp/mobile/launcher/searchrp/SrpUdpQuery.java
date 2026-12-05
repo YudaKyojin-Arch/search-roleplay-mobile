@@ -9,10 +9,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 
-/**
- * Native SA-MP / open.mp UDP Query engine ('i' info, 'p' ping, 'r' rules).
- * Detects online status, player counts, real latency, IC worldtime, and server password lock.
- */
 public final class SrpUdpQuery {
 
     public static class ServerInfo {
@@ -123,7 +119,6 @@ public final class SrpUdpQuery {
             byte[] ipBytes = addr.getAddress();
             if (ipBytes == null || ipBytes.length != 4) return info;
 
-            // 1. Info opcode ('i')
             RawUdpResp iResp = sendUdp(addr, ipBytes, port, (byte) 'i', null, timeoutMs);
             if (iResp == null || iResp.len < 20) return info;
 
@@ -139,7 +134,6 @@ public final class SrpUdpQuery {
             info.online = true;
             info.pingMs = iResp.rttMs;
 
-            // 2. Ping opcode ('p') for accurate network RTT
             byte[] pingExtra = new byte[4];
             long now = System.currentTimeMillis();
             pingExtra[0] = (byte) (now & 0xFF);
@@ -151,7 +145,6 @@ public final class SrpUdpQuery {
                 info.pingMs = pResp.rttMs;
             }
 
-            // 3. Rules opcode ('r') for worldtime, mapname, version
             RawUdpResp rResp = sendUdp(addr, ipBytes, port, (byte) 'r', null, 1500);
             if (rResp != null && rResp.len >= 13) {
                 ByteBuffer rb = ByteBuffer.wrap(rResp.data, 0, rResp.len).order(ByteOrder.LITTLE_ENDIAN);

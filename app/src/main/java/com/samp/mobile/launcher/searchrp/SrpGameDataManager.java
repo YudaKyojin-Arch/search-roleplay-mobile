@@ -30,11 +30,6 @@ import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
-/**
- * All-in-One Android Game Data Cache Manager, GPU Auto-Renamer, Local ZIP Importer & APK Auto-Updater.
- * Stores all GTA SA 2.10 files inside getExternalFilesDir(null) -> Android/data/com.searchroleplay.mobile/files/
- * so Android 11-15 work seamlessly with ZERO Scoped Storage errors and ZERO ZArchiver.
- */
 public final class SrpGameDataManager {
 
     public static class CacheStatus {
@@ -186,9 +181,6 @@ public final class SrpGameDataManager {
         }
     }
 
-    /**
-     * Import and extract a local GTA SA Android 2.10 .zip directly from phone storage via SAF Uri.
-     */
     public static void importLocalZipDataPack(
             Context ctx, Uri zipUri, String gpuExt, AtomicBoolean cancelFlag, DownloadCallback cb) {
         File root = getGameFilesDir(ctx);
@@ -213,18 +205,11 @@ public final class SrpGameDataManager {
         }
     }
 
-    /**
-     * Auto-repairs installed GTA SA 2.10 cache for this device:
-     * 1) Renames any texdb/*.RENAME.* (and mismatched single-variant GPU files) to match detected GPU (.dxt / .etc / .pvr)
-     * 2) Ensures Linux case-sensitive SAMP/weapon.dat, SAMP/timecyc.dat & SAMP/samp.ide exist
-     * 3) Ensures SAMP/fonts/arial_bold.ttf, Arial.ttf, and arial.ttf exist (prevents native ImGui null-widget SIGSEGV)
-     */
     public static int prepareAndRepairCache(Context ctx, String gpuExt) {
         String safeGpu = (gpuExt == null || gpuExt.trim().isEmpty()) ? "etc" : gpuExt.trim().toLowerCase(Locale.US);
         File root = getGameFilesDir(ctx);
         int fixed = 0;
 
-        // 1. Rename any leftover *.RENAME.* files in texdb/ and align single-variant databases to detected GPU
         File texdb = new File(root, "texdb");
         if (texdb.isDirectory()) {
             fixed += renameGpuPlaceholdersRecursive(texdb, safeGpu);
@@ -253,7 +238,7 @@ public final class SrpGameDataManager {
             }
         }
 
-        // 2. Ensure lowercase SAMP/weapon.dat, SAMP/timecyc.dat, and SAMP/samp.ide exist on case-sensitive Android FS
+        // Android FS is case-sensitive; native code looks for lowercase filenames.
         File sampDir = new File(root, "SAMP");
         if (!sampDir.exists()) sampDir.mkdirs();
 
@@ -277,7 +262,7 @@ public final class SrpGameDataManager {
             if (ideUpper.isFile() && copyFile(ideUpper, ideLower)) fixed++;
         }
 
-        // 3. Ensure SAMP/fonts/arial_bold.ttf, Arial.ttf, and arial.ttf exist (cpp/samp/main.h loads arial_bold.ttf!)
+        // Native UI expects SAMP/fonts/arial_bold.ttf.
         File fontDir = new File(sampDir, "fonts");
         if (!fontDir.exists()) fontDir.mkdirs();
         File rootFonts = new File(root, "fonts");
@@ -308,11 +293,9 @@ public final class SrpGameDataManager {
             if (copyFile(targetArial, targetArialLower)) fixed++;
         }
 
-        // 4. Extract missing core APK assets (Text/american.gxt, Textures/fonts, Fonts, xml, audio/android, ShopUVs.dat)
-        // Native NvFOpen hook reads from external files dir rather than APK assets, so CText::Load requires Text/american.gxt on disk!
+        // NvFOpen reads from external files dir instead of APK assets.
         fixed += extractMissingApkAssets(ctx, root);
 
-        // 5. Ensure data/script/script.img exists if SAMP/script.img is present
         File dataScriptImg = new File(new File(new File(root, "data"), "script"), "script.img");
         File sampScriptImg = new File(sampDir, "script.img");
         if (!dataScriptImg.isFile() && sampScriptImg.isFile()) {
@@ -495,12 +478,6 @@ public final class SrpGameDataManager {
         throw new IOException("Too many redirects");
     }
 
-    /**
-     * Extracts ZIP stream into targetRoot while:
-     * - Stripping wrapper prefixes ("files/", "com.rockstargames.gtasa/files/", etc.)
-     * - Automatically renaming *.RENAME.* textures to the device's GPU (.dxt / .etc / .pvr)
-     * - Preserving player's SAMP/settings.ini
-     */
     private static void extractZipStreamSmart(
             InputStream rawStream, File targetRoot, String gpuExt, AtomicBoolean cancelFlag, DownloadCallback cb)
             throws IOException {
@@ -519,10 +496,8 @@ public final class SrpGameDataManager {
                     continue;
                 }
 
-                // Auto-rename Universal GTA SA Mobile *.RENAME.* textures to real device GPU extension
                 relPath = replaceRenamePlaceholder(relPath, safeGpu);
 
-                // Never overwrite player's synced SAMP/settings.ini if already configured
                 if (relPath.equalsIgnoreCase("SAMP/settings.ini") && new File(targetRoot, relPath).isFile()) {
                     zis.closeEntry();
                     continue;
@@ -588,12 +563,10 @@ public final class SrpGameDataManager {
     public static File downloadApkUpdate(
             Context ctx, String apkUrl, String expectedSha256, AtomicBoolean cancelFlag, DownloadCallback cb)
             throws Exception {
-        // Clean legacy external APK file if present
         File legacyApk = new File(new File(getGameFilesDir(ctx), "download"), "SearchRoleplayMobile_update.apk");
         safeDelete(legacyApk);
 
-        // Store update APK in internal app cache (covered by FileProvider <cache-path>) so
-        // PackageInstaller on Android 11/12 Go can always read & parse it reliably.
+        // Internal cache is exposed via FileProvider so PackageInstaller can read it on Android 11/12 Go.
         File dlDir = new File(ctx.getCacheDir(), "updates");
         if (!dlDir.exists()) dlDir.mkdirs();
         File apkFile = new File(dlDir, "SearchRoleplayMobile_update.apk");
@@ -743,7 +716,6 @@ public final class SrpGameDataManager {
         }
     }
 
-    // ==================== 0.3.DL MODEL CACHE VALIDATOR & SYNC ====================
     private static final Pattern MODEL_CACHE_NAME_RE =
             Pattern.compile("^(?:0x)?([0-9a-fA-F]{1,8})\\.(dff|txd)$", Pattern.CASE_INSENSITIVE);
 

@@ -82,7 +82,7 @@ jobs:
           echo "Built SearchRoleplayMobile.apk (${SIZE_MB} MB) SHA-256: $SHA256"
           python3 -c 'import json, sys; from pathlib import Path; p = Path("manifest_mobile.json"); d = json.loads(p.read_text(encoding="utf-8")); d["apk"]["sha256"] = sys.argv[1]; Path("release_out/manifest_mobile.json").write_text(json.dumps(d, indent=2) + "\n", encoding="utf-8")' "$SHA256"
 
-      - name: Upload Build Artifact (Download directly from Actions tab)
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: SearchRoleplayMobile-APK
@@ -90,7 +90,7 @@ jobs:
             release_out/SearchRoleplayMobile.apk
             release_out/manifest_mobile.json
 
-      - name: Publish GitHub Release on Tag
+      - name: Publish GitHub Release on tag
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
@@ -99,10 +99,7 @@ jobs:
             release_out/manifest_mobile.json
           generate_release_notes: false
           body: |
-            ### Search Roleplay Mobile (${{ github.ref_name }})
-            - Official All-in-One Android Launcher & SA-MP / OpenMP Mobile Client (`com.searchroleplay.mobile`)
-            - Dual Architecture: **ARM32 (`armeabi-v7a`) + ARM64 (`arm64-v8a`)** (Android 8.0 - Android 15+)
-            - Live UDP server status, automatic Server Password Noir modal, EN/ID toggle, in-app GTA data cache downloader (no ZArchiver needed), and `SAMP/settings.ini` HUD configurator
-
-            **SHA-256:** `${{ env.APK_SHA256 }}`
+            ### SearchRP Client ${{ github.ref_name }}
+            - Package: `com.searchroleplay.mobile` (`armeabi-v7a` + `arm64-v8a`, Android 7.0+)
+            - SHA-256: `${{ env.APK_SHA256 }}`
           overwrite_files: true

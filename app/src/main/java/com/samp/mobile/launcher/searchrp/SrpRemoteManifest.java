@@ -15,10 +15,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/**
- * Remote Config & APK Auto-Update Manifest fetcher.
- * Reads manifest_mobile.json from GitHub, with fallback to PC manifest.json for shared server config.
- */
 public final class SrpRemoteManifest {
 
     public static class ApkUpdateInfo {
@@ -88,13 +84,11 @@ public final class SrpRemoteManifest {
             return best;
         }
 
-        // Fallback: GitHub Releases API directly (works even if manifest_mobile.json asset is missing)
         ManifestBundle apiBundle = fetchFromGithubReleasesApi();
         if (apiBundle != null) {
             return apiBundle;
         }
 
-        // Fallback: read shared server IP/links/announcement from PC repo manifest.json
         JSONObject pcJson = fetchJson(SrpConfig.MANIFEST_PC_FALLBACK_RAW + bust);
         if (pcJson != null) {
             return parseMobileManifest(pcJson);
@@ -106,8 +100,7 @@ public final class SrpRemoteManifest {
         if (rel == null) return raw;
         if (raw == null) return rel;
 
-        // Prefer live main branch manifest_mobile.json (raw) for remote_config (IP/port/links/announcement)
-        // so server IP changes on GitHub take effect immediately without waiting for a new APK release.
+        // Raw main branch wins for remote_config so IP/link changes apply without a new APK release.
         ManifestBundle out = new ManifestBundle();
         out.serverIp = !raw.serverIp.isEmpty() ? raw.serverIp : rel.serverIp;
         out.serverPort = raw.serverPort > 0 ? raw.serverPort : rel.serverPort;
@@ -119,7 +112,7 @@ public final class SrpRemoteManifest {
         out.announcement = (raw.announcement != null && raw.announcement.enabled) ? raw.announcement : rel.announcement;
         out.modelCache = (raw.modelCache != null) ? raw.modelCache : rel.modelCache;
 
-        // For APK metadata, pick whichever has the higher versionCode/semver; on ties prefer rel because CI populates sha256 there.
+        // On equal version, prefer rel because CI writes the APK sha256 there.
         int codeRel = (rel.apk != null) ? rel.apk.versionCode : 0;
         int codeRaw = (raw.apk != null) ? raw.apk.versionCode : 0;
         if (codeRaw > codeRel) {

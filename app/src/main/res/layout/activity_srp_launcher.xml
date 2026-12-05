@@ -5,7 +5,6 @@
     android:background="@color/srp_bg"
     android:orientation="vertical">
 
-    <!-- ==================== TOP NOIR HEADER ==================== -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="62dp"
@@ -50,7 +49,6 @@
                 android:textSize="9.5sp" />
         </LinearLayout>
 
-        <!-- Live EN / ID Toggle Pill -->
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="28dp"
@@ -88,7 +86,6 @@
         android:layout_height="1dp"
         android:background="@color/srp_border" />
 
-    <!-- ==================== SCROLLABLE CONTENT HOST ==================== -->
     <ScrollView
         android:id="@+id/main_scroll"
         android:layout_width="match_parent"
@@ -102,14 +99,12 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content">
 
-            <!-- ==================== TAB 1: HOME ==================== -->
             <LinearLayout
                 android:id="@+id/tab_home"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
 
-                <!-- Dynamic Notice / Update Banner -->
                 <LinearLayout
                     android:id="@+id/banner_notice"
                     android:layout_width="match_parent"
@@ -162,7 +157,6 @@
                         android:textSize="11.5sp" />
                 </LinearLayout>
 
-                <!-- Hero Server Status Card -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -175,7 +169,6 @@
                         android:orientation="vertical"
                         android:padding="16dp">
 
-                        <!-- Top Pill Row: ONLINE + LOCKED + IC TIME + Refresh -->
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -209,7 +202,6 @@
                                     android:textSize="10sp" />
                             </LinearLayout>
 
-                            <!-- Dynamic Gold LOCKED Badge -->
                             <LinearLayout
                                 android:id="@+id/pill_hero_locked"
                                 android:layout_width="wrap_content"
@@ -282,7 +274,6 @@
                             </LinearLayout>
                         </LinearLayout>
 
-                        <!-- Hostname & Subtitle -->
                         <TextView
                             android:id="@+id/tv_hostname"
                             android:layout_width="match_parent"
@@ -308,7 +299,6 @@
                             android:textColor="@color/srp_text_sec"
                             android:textSize="12sp" />
 
-                        <!-- 3 Telemetry Stats -->
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -393,7 +383,6 @@
                             </LinearLayout>
                         </LinearLayout>
 
-                        <!-- Capacity Bar -->
                         <ProgressBar
                             android:id="@+id/bar_capacity"
                             style="?android:attr/progressBarStyleHorizontal"
@@ -404,7 +393,6 @@
                             android:progress="0"
                             android:progressDrawable="@drawable/srp_progress_crimson" />
 
-                        <!-- Tap to Copy Server IP Strip -->
                         <LinearLayout
                             android:id="@+id/row_copy_ip"
                             android:layout_width="match_parent"
@@ -446,7 +434,6 @@
                         android:background="@color/srp_crimson" />
                 </LinearLayout>
 
-                <!-- Launch Console Card -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -455,7 +442,6 @@
                     android:orientation="vertical"
                     android:padding="16dp">
 
-                    <!-- Username Header Row -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -535,7 +521,6 @@
                         android:textColorHint="@color/srp_text_muted"
                         android:textSize="15sp" />
 
-                    <!-- Primary PLAY NOW / DOWNLOAD DATA CTA -->
                     <LinearLayout
                         android:id="@+id/btn_play"
                         android:layout_width="match_parent"
@@ -566,7 +551,6 @@
                             android:textSize="23sp" />
                     </LinearLayout>
 
-                    <!-- Cache & Launch Status Footer -->
                     <TextView
                         android:id="@+id/tv_data_status"
                         android:layout_width="match_parent"
@@ -587,7 +571,6 @@
                         android:textColor="@color/srp_text_muted"
                         android:textSize="11sp" />
 
-                    <!-- Inline Download / Extraction Progress Box -->
                     <LinearLayout
                         android:id="@+id/panel_download"
                         android:layout_width="match_parent"
@@ -641,7 +624,6 @@
                     </LinearLayout>
                 </LinearLayout>
 
-                <!-- Quick Community Row -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -708,7 +690,6 @@
                 </LinearLayout>
             </LinearLayout>
 
-            <!-- ==================== TAB 2: UCP GUIDE ==================== -->
             <LinearLayout
                 android:id="@+id/tab_ucp"
                 android:layout_width="match_parent"
@@ -736,7 +717,6 @@
                     android:textColor="@color/srp_text_sec"
                     android:textSize="12.5sp" />
 
-                <!-- Step 1 -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -764,7 +744,6 @@
                         android:textSize="12.5sp" />
                 </LinearLayout>
 
-                <!-- Step 2 -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -792,7 +771,6 @@
                         android:textSize="12.5sp" />
                 </LinearLayout>
 
-                <!-- Step 3 -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -820,7 +798,6 @@
                         android:textSize="12.5sp" />
                 </LinearLayout>
 
-                <!-- Step 4 -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -880,7 +857,6 @@
                 </LinearLayout>
             </LinearLayout>
 
-            <!-- ==================== TAB 3: SETTINGS ==================== -->
             <LinearLayout
                 android:id="@+id/tab_settings"
                 android:layout_width="match_parent"
@@ -899,7 +875,6 @@
                     android:textColor="@color/srp_text_main"
                     android:textSize="26sp" />
 
-                <!-- Performance & HUD Settings Card -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -916,7 +891,6 @@
                         android:textColor="@color/srp_gold"
                         android:textSize="10.5sp" />
 
-                    <!-- FPS Limit Row -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -982,7 +956,6 @@
                             android:textSize="12sp" />
                     </LinearLayout>
 
-                    <!-- Chat Lines & Font Size Steppers -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -1094,7 +1067,6 @@
                         </LinearLayout>
                     </LinearLayout>
 
-                    <!-- Native INI Switches -->
                     <androidx.appcompat.widget.SwitchCompat
                         android:id="@+id/sw_fps_counter"
                         android:layout_width="match_parent"
@@ -1201,7 +1173,6 @@
                     </LinearLayout>
                 </LinearLayout>
 
-                <!-- Game Data, Custom URL, Logs & APK Updates Card -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -1359,7 +1330,6 @@
         </FrameLayout>
     </ScrollView>
 
-    <!-- ==================== BOTTOM NAVIGATION BAR ==================== -->
     <View
         android:layout_width="match_parent"
         android:layout_height="1dp"

@@ -8,19 +8,12 @@ import javax.microedition.khronos.egl.EGLContext;
 import javax.microedition.khronos.egl.EGLDisplay;
 import javax.microedition.khronos.egl.EGLSurface;
 
-/**
- * Offscreen OpenGL ES 2.0 GPU texture-format detector (DXT / ETC / PVR).
- * Maps device GPU extensions directly to GTA SA Android 2.10 texdb suffixes:
- * - PowerVR -> "pvr"
- * - Adreno / Tegra (DXT/S3TC) -> "dxt"
- * - Mali / Exynos / fallback -> "etc"
- */
 public final class SrpGpuHelper {
 
     public static class GpuInfo {
-        public final String ext;       // "dxt", "etc", or "pvr"
-        public final String renderer;  // e.g. "PowerVR Rogue GE8322", "Adreno (TM) 610"
-        public final String label;     // e.g. "PowerVR (.pvr)"
+        public final String ext;
+        public final String renderer;
+        public final String label;
 
         public GpuInfo(String ext, String renderer, String label) {
             this.ext = ext;

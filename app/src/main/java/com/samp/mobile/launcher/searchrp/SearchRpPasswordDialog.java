@@ -25,9 +25,6 @@ import androidx.core.content.ContextCompat;
 
 import com.samp.mobile.R;
 
-/**
- * GTA San Andreas Noir Server Password Gate modal for Search Roleplay Mobile.
- */
 public final class SearchRpPasswordDialog {
 
     public interface Callback {
@@ -72,7 +69,6 @@ public final class SearchRpPasswordDialog {
         View btnJoin = root.findViewById(R.id.pw_dlg_btn_join);
         TextView btnJoinTxt = root.findViewById(R.id.pw_dlg_btn_join_txt);
 
-        // Apply EN / ID strings
         tvEyebrow.setText(SrpI18n.tr(lang, "pw_eyebrow"));
         tvTitle.setText(SrpI18n.tr(lang, "pw_title"));
         tvLockedPill.setText(SrpI18n.tr(lang, "status_locked"));

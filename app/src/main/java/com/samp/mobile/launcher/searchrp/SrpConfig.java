@@ -13,9 +13,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/**
- * Persistent configuration & native SAMP/settings.ini sync for SearchRP Client.
- */
 public final class SrpConfig {
     public static final String DEFAULT_SERVER_IP = "104.234.180.159";
     public static final int DEFAULT_SERVER_PORT = 7777;
@@ -242,7 +239,6 @@ public final class SrpConfig {
                 sanitizeHostDir(getServerIp(), getServerPort()));
     }
 
-    // --- Game / Client Settings (Mirrored to SAMP/settings.ini) ---
     public static class ClientIniSettings {
         public int fpsLimit = 60;
         public int chatLines = 9;
@@ -296,10 +292,7 @@ public final class SrpConfig {
         return new File(new File(base, "SAMP"), "settings.ini");
     }
 
-    /**
-     * Write exact INI sections read by native cpp/samp/settings.cpp (INIReader).
-     * Preserves any extra keys the player or modpack added under [client]/[debug]/[gui].
-     */
+    // Keep existing extra keys under [client]/[debug]/[gui].
     public boolean syncSettingsIni(Context ctx, String username, String serverPassword) {
         File iniFile = getSettingsIniFile(ctx);
         File parent = iniFile.getParentFile();
