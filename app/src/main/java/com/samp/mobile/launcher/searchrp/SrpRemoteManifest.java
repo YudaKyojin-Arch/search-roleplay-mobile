@@ -9,7 +9,11 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 /**
  * Remote Config & APK Auto-Update Manifest fetcher.
@@ -34,6 +38,30 @@ public final class SrpRemoteManifest {
         public String url = "";
     }
 
+    public static class ModelCacheConfig {
+        public boolean enabled = true;
+        public String version = "";
+        public String manifestUrl = "";
+        public String zipUrl = "";
+        public String zipSha256 = "";
+        public long zipSize = 0L;
+        public int fileCount = 0;
+        public long totalBytes = 0L;
+    }
+
+    public static class ModelCacheManifest {
+        public String version = "";
+        public String serverIp = "";
+        public int serverPort = 0;
+        public String zipUrl = "";
+        public String zipSha256 = "";
+        public long zipSize = 0L;
+        public int fileCount = 0;
+        public long totalBytes = 0L;
+        public String rawJson = "";
+        public Map<String, Long> files = new LinkedHashMap<>();
+    }
+
     public static class ManifestBundle {
         public ApkUpdateInfo apk = null;
         public String serverIp = "";
@@ -44,6 +72,7 @@ public final class SrpRemoteManifest {
         public String ucpVerify = "";
         public String ucpPanel = "";
         public AnnouncementInfo announcement = new AnnouncementInfo();
+        public ModelCacheConfig modelCache = null;
     }
 
     public static ManifestBundle fetch() {
@@ -88,6 +117,7 @@ public final class SrpRemoteManifest {
         out.ucpVerify = !raw.ucpVerify.isEmpty() ? raw.ucpVerify : rel.ucpVerify;
         out.ucpPanel = !raw.ucpPanel.isEmpty() ? raw.ucpPanel : rel.ucpPanel;
         out.announcement = (raw.announcement != null && raw.announcement.enabled) ? raw.announcement : rel.announcement;
+        out.modelCache = (raw.modelCache != null) ? raw.modelCache : rel.modelCache;
 
         // For APK metadata, pick whichever has the higher versionCode/semver; on ties prefer rel because CI populates sha256 there.
         int codeRel = (rel.apk != null) ? rel.apk.versionCode : 0;
@@ -227,8 +257,63 @@ public final class SrpRemoteManifest {
                 b.announcement.message = ann.optString("message", "").trim();
                 b.announcement.url = ann.optString("url", "").trim();
             }
+
+            JSONObject mc = rc.optJSONObject("model_cache");
+            if (mc != null) {
+                ModelCacheConfig cfg = new ModelCacheConfig();
+                cfg.enabled = mc.optBoolean("enabled", true);
+                cfg.version = mc.optString("version", "").trim();
+                cfg.manifestUrl = mc.optString("manifest_url", "").trim();
+                cfg.zipUrl = mc.optString("zip_url", "").trim();
+                cfg.zipSha256 = mc.optString("zip_sha256", "").trim().toLowerCase(Locale.US);
+                cfg.zipSize = mc.optLong("zip_size", 0L);
+                cfg.fileCount = mc.optInt("file_count", 0);
+                cfg.totalBytes = mc.optLong("total_bytes", 0L);
+                b.modelCache = cfg;
+            }
         }
         return b;
+    }
+
+    public static ModelCacheManifest fetchModelCacheManifest(String primaryUrl) {
+        String bust = "?_t=" + System.currentTimeMillis();
+        String url1 = (primaryUrl != null && !primaryUrl.trim().isEmpty())
+                ? primaryUrl.trim() : SrpConfig.DEFAULT_MODEL_CACHE_MANIFEST_URL;
+        String fetchUrl1 = url1.contains("?") ? (url1 + "&_t=" + System.currentTimeMillis()) : (url1 + bust);
+        JSONObject obj = fetchJson(fetchUrl1);
+        if (obj == null && !url1.equals(SrpConfig.DEFAULT_MODEL_CACHE_FALLBACK_MANIFEST_URL)) {
+            obj = fetchJson(SrpConfig.DEFAULT_MODEL_CACHE_FALLBACK_MANIFEST_URL);
+        }
+        if (obj == null) return null;
+        return parseModelCacheManifest(obj);
+    }
+
+    public static ModelCacheManifest parseModelCacheManifest(JSONObject root) {
+        if (root == null) return null;
+        ModelCacheManifest m = new ModelCacheManifest();
+        m.version = root.optString("version", "").trim();
+        m.serverIp = root.optString("server_ip", "").trim();
+        m.serverPort = root.optInt("server_port", 0);
+        m.zipUrl = root.optString("zip_url", "").trim();
+        m.zipSha256 = root.optString("zip_sha256", "").trim().toLowerCase(Locale.US);
+        m.zipSize = root.optLong("zip_size", 0L);
+        m.fileCount = root.optInt("file_count", 0);
+        m.totalBytes = root.optLong("total_bytes", 0L);
+        m.rawJson = root.toString();
+
+        JSONObject filesObj = root.optJSONObject("files");
+        if (filesObj != null) {
+            Iterator<String> keys = filesObj.keys();
+            while (keys.hasNext()) {
+                String k = keys.next();
+                long sz = filesObj.optLong(k, -1L);
+                if (k != null && !k.trim().isEmpty() && sz > 0L) {
+                    m.files.put(k.trim(), sz);
+                }
+            }
+        }
+        if (m.fileCount <= 0) m.fileCount = m.files.size();
+        return m.files.isEmpty() ? null : m;
     }
 
     public static boolean isNewerApk(ApkUpdateInfo remote, int currentVersionCode, String currentVersionName) {

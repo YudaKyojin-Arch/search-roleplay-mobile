@@ -1351,7 +1351,7 @@
                         android:layout_marginTop="10dp"
                         android:fontFamily="monospace"
                         android:gravity="center"
-                        android:text="SearchRP Client v1.0.18  •  ARM32 + ARM64"
+                        android:text="SearchRP Client v1.0.19  •  ARM32 + ARM64"
                         android:textColor="@color/srp_text_muted"
                         android:textSize="10.5sp" />
                 </LinearLayout>

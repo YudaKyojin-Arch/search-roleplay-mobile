@@ -23,6 +23,7 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -41,6 +42,18 @@ public final class SrpGameDataManager {
         public boolean partial = false;
         public long totalBytes = 0L;
         public String rootPath = "";
+    }
+
+    public static class ModelCacheValidation {
+        public boolean valid = false;
+        public boolean manifestAvailable = false;
+        public int expectedCount = 0;
+        public int presentCount = 0;
+        public int missingCount = 0;
+        public String remoteVersion = "";
+        public String zipUrl = "";
+        public String zipSha256 = "";
+        public long zipSize = 0L;
     }
 
     public interface DownloadCallback {
@@ -727,6 +740,239 @@ public final class SrpGameDataManager {
                 f.delete();
             } catch (Exception ignored) {
             }
+        }
+    }
+
+    // ==================== 0.3.DL MODEL CACHE VALIDATOR & SYNC ====================
+    private static final Pattern MODEL_CACHE_NAME_RE =
+            Pattern.compile("^(?:0x)?([0-9a-fA-F]{1,8})\\.(dff|txd)$", Pattern.CASE_INSENSITIVE);
+
+    public static String canonicalizeModelCacheName(String rawName) {
+        if (rawName == null) return null;
+        String base = rawName.replace('\\', '/');
+        int slash = base.lastIndexOf('/');
+        if (slash >= 0) base = base.substring(slash + 1);
+        Matcher m = MODEL_CACHE_NAME_RE.matcher(base.trim());
+        if (!m.matches()) return null;
+        long crc = Long.parseLong(m.group(1), 16);
+        String ext = m.group(2).toLowerCase(Locale.US);
+        return String.format(Locale.US, "%08X.%s", crc & 0xFFFFFFFFL, ext);
+    }
+
+    public static void saveLocalCacheManifest(Context ctx, String rawJson) {
+        if (rawJson == null || rawJson.trim().isEmpty()) return;
+        try {
+            File cacheRoot = new File(new File(getGameFilesDir(ctx), "SAMP"), "cache");
+            if (!cacheRoot.exists()) cacheRoot.mkdirs();
+            File f = new File(cacheRoot, "cache_manifest_local.json");
+            try (FileOutputStream fos = new FileOutputStream(f)) {
+                fos.write(rawJson.getBytes(StandardCharsets.UTF_8));
+                fos.flush();
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    public static SrpRemoteManifest.ModelCacheManifest loadLocalCacheManifest(Context ctx) {
+        try {
+            File f = new File(new File(new File(getGameFilesDir(ctx), "SAMP"), "cache"), "cache_manifest_local.json");
+            if (!f.isFile() || f.length() == 0) return null;
+            StringBuilder sb = new StringBuilder();
+            try (BufferedReader br = new BufferedReader(new InputStreamReader(new FileInputStream(f), StandardCharsets.UTF_8))) {
+                String ln;
+                while ((ln = br.readLine()) != null) sb.append(ln);
+            }
+            return SrpRemoteManifest.parseModelCacheManifest(new org.json.JSONObject(sb.toString()));
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    public static ModelCacheValidation validateModelCache(
+            Context ctx, SrpConfig cfg, SrpRemoteManifest.ModelCacheManifest manifest) {
+        ModelCacheValidation v = new ModelCacheValidation();
+        if (manifest == null || manifest.files.isEmpty()) {
+            return v;
+        }
+        v.manifestAvailable = true;
+        v.remoteVersion = manifest.version;
+        v.zipUrl = !manifest.zipUrl.isEmpty() ? manifest.zipUrl : cfg.getModelCacheZipUrl();
+        v.zipSha256 = !manifest.zipSha256.isEmpty() ? manifest.zipSha256 : cfg.getModelCacheZipSha256();
+        v.zipSize = manifest.zipSize;
+        v.expectedCount = manifest.files.size();
+
+        File cacheDir = cfg.getModelCacheDir(ctx);
+        if (!cacheDir.isDirectory()) {
+            v.presentCount = 0;
+            v.missingCount = v.expectedCount;
+            v.valid = false;
+            return v;
+        }
+
+        int present = 0;
+        for (Map.Entry<String, Long> entry : manifest.files.entrySet()) {
+            String canon = canonicalizeModelCacheName(entry.getKey());
+            long expectedSize = entry.getValue() != null ? entry.getValue() : -1L;
+            if (canon == null || expectedSize <= 0L) continue;
+
+            File target = new File(cacheDir, canon);
+            if (target.isFile() && target.length() == expectedSize) {
+                present++;
+                continue;
+            }
+
+            // Auto-adopt PC-style 0x-prefixed cache files if already copied into cacheDir
+            boolean adopted = false;
+            int dot = canon.indexOf('.');
+            if (dot > 0) {
+                long crc = Long.parseLong(canon.substring(0, dot), 16);
+                String ext = canon.substring(dot + 1);
+                String[] altNames = new String[]{
+                        String.format(Locale.US, "0x%08X.%s", crc & 0xFFFFFFFFL, ext),
+                        String.format(Locale.US, "0x%X.%s", crc & 0xFFFFFFFFL, ext)
+                };
+                for (String alt : altNames) {
+                    File altFile = new File(cacheDir, alt);
+                    if (altFile.isFile() && altFile.length() == expectedSize) {
+                        if (altFile.renameTo(target) || (copyFile(altFile, target) && target.length() == expectedSize)) {
+                            adopted = true;
+                            break;
+                        }
+                    }
+                }
+            }
+            if (adopted) {
+                present++;
+            }
+        }
+
+        v.presentCount = present;
+        v.missingCount = Math.max(0, v.expectedCount - present);
+        v.valid = (v.expectedCount > 0 && v.missingCount == 0);
+        return v;
+    }
+
+    public static void downloadAndExtractModelCache(
+            Context ctx,
+            SrpConfig cfg,
+            SrpRemoteManifest.ModelCacheManifest manifest,
+            AtomicBoolean cancelFlag,
+            DownloadCallback cb) {
+        if (manifest == null || manifest.files.isEmpty()) {
+            cb.onError("Invalid model cache manifest");
+            return;
+        }
+        String zipUrl = !manifest.zipUrl.isEmpty() ? manifest.zipUrl : cfg.getModelCacheZipUrl();
+        String expectedSha = !manifest.zipSha256.isEmpty() ? manifest.zipSha256 : cfg.getModelCacheZipSha256();
+        String directUrl = resolveDirectDownloadUrl(zipUrl);
+        if (directUrl.isEmpty()) {
+            cb.onError("Model cache download URL is empty");
+            return;
+        }
+
+        File cacheDir = cfg.getModelCacheDir(ctx);
+        if (!cacheDir.exists()) cacheDir.mkdirs();
+        File tmpZip = new File(cacheDir.getParentFile() != null ? cacheDir.getParentFile() : cacheDir,
+                "_srp_model_cache_tmp.zip");
+        safeDelete(tmpZip);
+
+        try {
+            downloadFileWithProgress(directUrl, tmpZip, cancelFlag, cb);
+            if (cancelFlag.get()) {
+                safeDelete(tmpZip);
+                cb.onCancelled();
+                return;
+            }
+            if (!tmpZip.isFile() || !isValidZipMagic(tmpZip)) {
+                throw new IOException("Downloaded model cache archive is invalid or corrupted.");
+            }
+            if (expectedSha != null && !expectedSha.isEmpty()) {
+                String actualSha = computeSha256(tmpZip);
+                if (!actualSha.equalsIgnoreCase(expectedSha)) {
+                    throw new IOException("Model cache SHA-256 verification failed.");
+                }
+            }
+
+            int extracted = 0;
+            byte[] buf = new byte[65536];
+            try (ZipInputStream zis = new ZipInputStream(new BufferedInputStream(new FileInputStream(tmpZip), 65536))) {
+                ZipEntry entry;
+                while ((entry = zis.getNextEntry()) != null) {
+                    if (cancelFlag.get()) return;
+                    if (entry.isDirectory()) {
+                        zis.closeEntry();
+                        continue;
+                    }
+                    String canon = canonicalizeModelCacheName(entry.getName());
+                    if (canon == null) {
+                        zis.closeEntry();
+                        continue;
+                    }
+
+                    File outFile = new File(cacheDir, canon);
+                    Long expectedSize = manifest.files.get(canon);
+                    // Incremental skip if exact valid file already exists
+                    if (expectedSize != null && outFile.isFile() && outFile.length() == expectedSize) {
+                        extracted++;
+                        if (extracted % 10 == 0 || extracted == manifest.files.size()) {
+                            cb.onExtracting(extracted);
+                        }
+                        zis.closeEntry();
+                        continue;
+                    }
+
+                    File tmpOut = new File(cacheDir, canon + ".tmp");
+                    try (BufferedOutputStream bos = new BufferedOutputStream(new FileOutputStream(tmpOut), 65536)) {
+                        int n;
+                        while ((n = zis.read(buf)) > 0) {
+                            if (cancelFlag.get()) {
+                                bos.close();
+                                safeDelete(tmpOut);
+                                return;
+                            }
+                            bos.write(buf, 0, n);
+                        }
+                        bos.flush();
+                    }
+                    if (outFile.exists()) outFile.delete();
+                    if (!tmpOut.renameTo(outFile)) {
+                        if (!copyFile(tmpOut, outFile)) {
+                            safeDelete(tmpOut);
+                            throw new IOException("Failed writing cache file: " + canon);
+                        }
+                        safeDelete(tmpOut);
+                    }
+                    extracted++;
+                    if (extracted % 5 == 0 || extracted == manifest.files.size()) {
+                        cb.onExtracting(extracted);
+                    }
+                    zis.closeEntry();
+                }
+            }
+
+            if (cancelFlag.get()) {
+                cb.onCancelled();
+                return;
+            }
+
+            ModelCacheValidation post = validateModelCache(ctx, cfg, manifest);
+            if (!post.valid) {
+                throw new IOException("Cache incomplete after extraction ("
+                        + post.presentCount + "/" + post.expectedCount + ")");
+            }
+            if (!manifest.rawJson.isEmpty()) {
+                saveLocalCacheManifest(ctx, manifest.rawJson);
+            }
+            cfg.setLocalModelCacheVersion(manifest.version);
+            cb.onComplete();
+        } catch (Exception e) {
+            if (cancelFlag.get()) {
+                cb.onCancelled();
+            } else {
+                cb.onError(e.getMessage() != null ? e.getMessage() : e.toString());
+            }
+        } finally {
+            safeDelete(tmpZip);
         }
     }
 }

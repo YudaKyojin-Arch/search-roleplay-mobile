@@ -23,6 +23,15 @@ public final class SrpConfig {
     public static final String DEFAULT_DISCORD_URL = "https://discord.gg/f8HzxbHXDs";
     public static final String DEFAULT_WEBSITE_URL = "https://searchrp.netlify.app/";
     public static final String DEFAULT_DATA_URL = "https://drive.google.com/file/d/1Ayv5SVww8AS_2PrG9popALZLexgXn9ZJ/view?usp=drive_link";
+    public static final String DEFAULT_MODEL_CACHE_MANIFEST_URL =
+            "https://raw.githubusercontent.com/Reyhanzz/search-roleplay-launcher/main/cache_manifest.json";
+    public static final String DEFAULT_MODEL_CACHE_FALLBACK_MANIFEST_URL =
+            "https://github.com/Reyhanzz/search-roleplay-launcher/releases/download/cache-v1/cache_manifest.json";
+    public static final String DEFAULT_MODEL_CACHE_ZIP_URL =
+            "https://github.com/Reyhanzz/search-roleplay-launcher/releases/download/cache-v1/SearchRP_ModelCache.zip";
+    public static final String DEFAULT_MODEL_CACHE_SHA256 =
+            "cdc7fdada9c703b8dcf697562ca9145091d7da7521ea8e2d85b6cbc79fb3da37";
+    public static final String DEFAULT_MODEL_CACHE_VERSION = "1";
 
     public static final String GITHUB_MOBILE_REPO = "Reyhanzz/search-roleplay-mobile";
     public static final String MANIFEST_MOBILE_RAW =
@@ -165,6 +174,72 @@ public final class SrpConfig {
         if (gm != null && !gm.trim().isEmpty()) {
             prefs.edit().putString("last_gamemode", gm.trim()).apply();
         }
+    }
+
+    public boolean isModelCacheEnabled() {
+        return prefs.getBoolean("mc_enabled", true);
+    }
+
+    public String getModelCacheVersion() {
+        String v = prefs.getString("mc_version", DEFAULT_MODEL_CACHE_VERSION);
+        return (v == null || v.trim().isEmpty()) ? DEFAULT_MODEL_CACHE_VERSION : v.trim();
+    }
+
+    public String getModelCacheManifestUrl() {
+        String u = prefs.getString("mc_manifest_url", DEFAULT_MODEL_CACHE_MANIFEST_URL);
+        return (u == null || u.trim().isEmpty()) ? DEFAULT_MODEL_CACHE_MANIFEST_URL : u.trim();
+    }
+
+    public String getModelCacheZipUrl() {
+        String u = prefs.getString("mc_zip_url", DEFAULT_MODEL_CACHE_ZIP_URL);
+        return (u == null || u.trim().isEmpty()) ? DEFAULT_MODEL_CACHE_ZIP_URL : u.trim();
+    }
+
+    public String getModelCacheZipSha256() {
+        String s = prefs.getString("mc_zip_sha256", DEFAULT_MODEL_CACHE_SHA256);
+        return s == null ? "" : s.trim().toLowerCase(java.util.Locale.US);
+    }
+
+    public void saveModelCacheConfig(SrpRemoteManifest.ModelCacheConfig mc) {
+        if (mc == null) return;
+        SharedPreferences.Editor ed = prefs.edit();
+        ed.putBoolean("mc_enabled", mc.enabled);
+        if (mc.version != null && !mc.version.isEmpty()) ed.putString("mc_version", mc.version);
+        if (mc.manifestUrl != null && !mc.manifestUrl.isEmpty()) ed.putString("mc_manifest_url", mc.manifestUrl);
+        if (mc.zipUrl != null && !mc.zipUrl.isEmpty()) ed.putString("mc_zip_url", mc.zipUrl);
+        if (mc.zipSha256 != null) ed.putString("mc_zip_sha256", mc.zipSha256);
+        ed.apply();
+    }
+
+    public String getLocalModelCacheVersion() {
+        return prefs.getString("mc_local_version", "");
+    }
+
+    public void setLocalModelCacheVersion(String v) {
+        prefs.edit().putString("mc_local_version", v == null ? "" : v.trim()).apply();
+    }
+
+    public static String sanitizeHostDir(String host, int port) {
+        StringBuilder clean = new StringBuilder();
+        if (host != null) {
+            for (int i = 0; i < host.length() && clean.length() < 64; i++) {
+                char c = host.charAt(i);
+                if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+                        || (c >= '0' && c <= '9') || c == '.' || c == '-' || c == '_') {
+                    clean.append(c);
+                } else {
+                    clean.append('_');
+                }
+            }
+        }
+        if (clean.length() == 0) clean.append("server");
+        return clean.toString() + "_" + port;
+    }
+
+    public File getModelCacheDir(Context ctx) {
+        File base = SrpGameDataManager.getGameFilesDir(ctx);
+        return new File(new File(new File(base, "SAMP"), "cache"),
+                sanitizeHostDir(getServerIp(), getServerPort()));
     }
 
     // --- Game / Client Settings (Mirrored to SAMP/settings.ini) ---

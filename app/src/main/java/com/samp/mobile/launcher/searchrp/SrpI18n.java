@@ -41,6 +41,18 @@ public final class SrpI18n {
         put("btn_download_data", "DOWNLOAD GAME DATA", "UNDUH DATA GAME");
         put("btn_downloading", "DOWNLOADING...", "MENGUNDUH...");
         put("btn_checking_access", "CHECKING...", "MEMERIKSA...");
+        put("btn_checking_cache", "CHECKING CACHE...", "CEK CACHE...");
+        put("btn_sync_cache", "UPDATE MODEL CACHE", "UNDUH CACHE MODEL");
+        put("btn_syncing_cache", "SYNCING CACHE...", "SINKRON CACHE...");
+        put("cache_checking", "Checking 0.3.DL model cache for updates...", "Memeriksa update cache model 0.3.DL...");
+        put("cache_ready_fmt", "Model cache ready (%d/%d)  •  No in-game download", "Cache model lengkap (%d/%d)  •  Tanpa unduh in-game");
+        put("cache_need_sync_fmt", "Model cache incomplete (%d/%d) - tap PLAY NOW to update", "Cache model belum lengkap (%d/%d) - ketuk MAIN SEKARANG");
+        put("cache_dl_fmt", "Downloading model cache %.1f / %.1f MB (%d%%)  •  %.1f MB/s", "Mengunduh cache model %.1f / %.1f MB (%d%%)  •  %.1f MB/s");
+        put("cache_dl_unk", "Downloading model cache %.1f MB  •  %.1f MB/s", "Mengunduh cache model %.1f MB  •  %.1f MB/s");
+        put("cache_extract_fmt", "Extracting model cache (%d / %d)...", "Mengekstrak cache model (%d / %d)...");
+        put("cache_done_fmt", "Model cache synced (%d/%d)! Tap PLAY NOW to enter.", "Cache model lengkap (%d/%d)! Ketuk MAIN SEKARANG.");
+        put("cache_sync_err", "Model cache sync failed: %s", "Gagal sinkronisasi cache model: %s");
+        put("cache_manifest_err", "Cannot verify model cache update. Check internet and tap PLAY NOW again.", "Gagal memeriksa update cache model. Periksa internet lalu ketuk MAIN SEKARANG.");
         put("data_ready", "GTA SA Mobile data ready (%s)", "Data GTA SA Mobile siap (%s)");
         put("data_missing", "GTA SA Android data not installed yet", "Data GTA SA Android belum terpasang");
         put("data_partial", "Game cache incomplete (%s) - tap Download", "Cache game belum lengkap (%s) - ketuk Unduh");

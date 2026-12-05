@@ -66,9 +66,13 @@ public class SearchRpLauncherActivity extends AppCompatActivity {
     private long lastServerQueryMs = 0L;
     private boolean isQuerying = false;
     private boolean isCheckingLock = false;
+    private boolean isCheckingCache = false;
+    private boolean isSyncingCache = false;
     private boolean isDownloading = false;
     private final AtomicBoolean cancelDlFlag = new AtomicBoolean(false);
     private SrpGameDataManager.CacheStatus cacheStatus = new SrpGameDataManager.CacheStatus();
+    private SrpRemoteManifest.ModelCacheManifest activeCacheManifest = null;
+    private SrpGameDataManager.ModelCacheValidation modelCacheStatus = null;
     private SrpRemoteManifest.ApkUpdateInfo pendingApkUpdate = null;
     private File pendingInstallApkFile = null;
     private boolean hasPromptedUpdateDialog = false;
@@ -633,8 +637,15 @@ public class SearchRpLauncherActivity extends AppCompatActivity {
             btnPlay.setBackgroundResource(R.drawable.srp_btn_crimson);
             icoBtnPlay.setImageResource(R.drawable.ic_srp_download);
             icoBtnPlay.setColorFilter(ContextCompat.getColor(this, R.color.srp_text_main));
-            tvBtnPlay.setText(t("btn_downloading"));
+            tvBtnPlay.setText(t(isSyncingCache ? "btn_syncing_cache" : "btn_downloading"));
             tvBtnPlay.setTextColor(ContextCompat.getColor(this, R.color.srp_text_main));
+            return;
+        }
+        if (isCheckingCache) {
+            btnPlay.setEnabled(false);
+            tvBtnPlay.setText(t("btn_checking_cache"));
+            tvLaunchHint.setText(t("cache_checking"));
+            tvLaunchHint.setTextColor(ContextCompat.getColor(this, R.color.srp_gold));
             return;
         }
         if (isCheckingLock) {
@@ -648,18 +659,36 @@ public class SearchRpLauncherActivity extends AppCompatActivity {
             tvDataStatus.setText(t("data_ready", SrpGameDataManager.formatSize(cacheStatus.totalBytes)));
             tvDataStatus.setTextColor(ContextCompat.getColor(this, R.color.srp_emerald));
 
-            btnPlay.setBackgroundResource(R.drawable.srp_btn_crimson);
-            icoBtnPlay.setImageResource(locked ? R.drawable.ic_srp_lock : R.drawable.ic_srp_play);
-            icoBtnPlay.setColorFilter(ContextCompat.getColor(this, R.color.srp_text_main));
-            tvBtnPlay.setText(t("btn_play"));
-            tvBtnPlay.setTextColor(ContextCompat.getColor(this, R.color.srp_text_main));
+            boolean needModelSync = cfg.isModelCacheEnabled()
+                    && modelCacheStatus != null
+                    && modelCacheStatus.manifestAvailable
+                    && !modelCacheStatus.valid;
 
-            if (locked) {
-                tvLaunchHint.setText(t("hint_locked"));
+            if (needModelSync) {
+                btnPlay.setBackgroundResource(R.drawable.srp_btn_gold);
+                icoBtnPlay.setImageResource(R.drawable.ic_srp_download);
+                icoBtnPlay.setColorFilter(ContextCompat.getColor(this, R.color.srp_bg));
+                tvBtnPlay.setText(t("btn_sync_cache"));
+                tvBtnPlay.setTextColor(ContextCompat.getColor(this, R.color.srp_bg));
+                tvLaunchHint.setText(t("cache_need_sync_fmt", modelCacheStatus.presentCount, modelCacheStatus.expectedCount));
                 tvLaunchHint.setTextColor(ContextCompat.getColor(this, R.color.srp_gold));
             } else {
-                tvLaunchHint.setText(t("hint_ready"));
-                tvLaunchHint.setTextColor(ContextCompat.getColor(this, R.color.srp_text_muted));
+                btnPlay.setBackgroundResource(R.drawable.srp_btn_crimson);
+                icoBtnPlay.setImageResource(locked ? R.drawable.ic_srp_lock : R.drawable.ic_srp_play);
+                icoBtnPlay.setColorFilter(ContextCompat.getColor(this, R.color.srp_text_main));
+                tvBtnPlay.setText(t("btn_play"));
+                tvBtnPlay.setTextColor(ContextCompat.getColor(this, R.color.srp_text_main));
+
+                if (locked) {
+                    tvLaunchHint.setText(t("hint_locked"));
+                    tvLaunchHint.setTextColor(ContextCompat.getColor(this, R.color.srp_gold));
+                } else if (modelCacheStatus != null && modelCacheStatus.valid) {
+                    tvLaunchHint.setText(t("cache_ready_fmt", modelCacheStatus.presentCount, modelCacheStatus.expectedCount));
+                    tvLaunchHint.setTextColor(ContextCompat.getColor(this, R.color.srp_emerald));
+                } else {
+                    tvLaunchHint.setText(t("hint_ready"));
+                    tvLaunchHint.setTextColor(ContextCompat.getColor(this, R.color.srp_text_muted));
+                }
             }
         } else {
             if (cacheStatus.partial) {
@@ -680,7 +709,7 @@ public class SearchRpLauncherActivity extends AppCompatActivity {
     }
 
     private void onPlayPrimaryClicked() {
-        if (isDownloading || isCheckingLock) return;
+        if (isDownloading || isCheckingLock || isCheckingCache) return;
 
         if (pendingApkUpdate != null && pendingApkUpdate.mandatory) {
             showApkUpdateDialog(pendingApkUpdate);
@@ -689,6 +718,16 @@ public class SearchRpLauncherActivity extends AppCompatActivity {
 
         if (!cacheStatus.installed) {
             startDataDownload();
+            return;
+        }
+
+        // If user clicked while button shows UPDATE MODEL CACHE, allow syncing even before filling username
+        boolean knownIncomplete = cfg.isModelCacheEnabled()
+                && modelCacheStatus != null
+                && modelCacheStatus.manifestAvailable
+                && !modelCacheStatus.valid;
+        if (knownIncomplete && activeCacheManifest != null) {
+            startModelCacheDownload(activeCacheManifest);
             return;
         }
 
@@ -712,6 +751,160 @@ public class SearchRpLauncherActivity extends AppCompatActivity {
             ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.RECORD_AUDIO}, REQ_RECORD_AUDIO);
         }
 
+        // Mandatory 0.3.DL Model Cache validation gate before entering game
+        if (cfg.isModelCacheEnabled()) {
+            verifyModelCacheThenLaunch(rawUser);
+            return;
+        }
+
+        proceedToPasswordProbeAndLaunch(rawUser);
+    }
+
+    private void checkModelCacheStatusAsync() {
+        if (!cfg.isModelCacheEnabled()) return;
+        bgExec.execute(() -> {
+            SrpRemoteManifest.ModelCacheManifest manifest =
+                    SrpRemoteManifest.fetchModelCacheManifest(cfg.getModelCacheManifestUrl());
+            if (manifest != null && !manifest.rawJson.isEmpty()) {
+                SrpGameDataManager.saveLocalCacheManifest(this, manifest.rawJson);
+            } else {
+                manifest = (activeCacheManifest != null)
+                        ? activeCacheManifest
+                        : SrpGameDataManager.loadLocalCacheManifest(this);
+            }
+            if (manifest == null) return;
+            SrpGameDataManager.ModelCacheValidation val =
+                    SrpGameDataManager.validateModelCache(this, cfg, manifest);
+            final SrpRemoteManifest.ModelCacheManifest finalMan = manifest;
+            mainHandler.post(() -> {
+                activeCacheManifest = finalMan;
+                modelCacheStatus = val;
+                updatePlayAndDataUi();
+            });
+        });
+    }
+
+    private void verifyModelCacheThenLaunch(final String rawUser) {
+        isCheckingCache = true;
+        updatePlayAndDataUi();
+        bgExec.execute(() -> {
+            SrpRemoteManifest.ModelCacheManifest manifest =
+                    SrpRemoteManifest.fetchModelCacheManifest(cfg.getModelCacheManifestUrl());
+            if (manifest != null && !manifest.rawJson.isEmpty()) {
+                SrpGameDataManager.saveLocalCacheManifest(this, manifest.rawJson);
+            } else {
+                manifest = (activeCacheManifest != null)
+                        ? activeCacheManifest
+                        : SrpGameDataManager.loadLocalCacheManifest(this);
+            }
+
+            if (manifest == null) {
+                mainHandler.post(() -> {
+                    isCheckingCache = false;
+                    updatePlayAndDataUi();
+                    toast(t("cache_manifest_err"));
+                });
+                return;
+            }
+
+            SrpGameDataManager.ModelCacheValidation val =
+                    SrpGameDataManager.validateModelCache(this, cfg, manifest);
+            final SrpRemoteManifest.ModelCacheManifest finalMan = manifest;
+            mainHandler.post(() -> {
+                isCheckingCache = false;
+                activeCacheManifest = finalMan;
+                modelCacheStatus = val;
+                updatePlayAndDataUi();
+                if (val.valid) {
+                    proceedToPasswordProbeAndLaunch(rawUser);
+                } else {
+                    startModelCacheDownload(finalMan);
+                }
+            });
+        });
+    }
+
+    private void startModelCacheDownload(final SrpRemoteManifest.ModelCacheManifest manifest) {
+        if (isDownloading || manifest == null) return;
+        isDownloading = true;
+        isSyncingCache = true;
+        cancelDlFlag.set(false);
+        panelDownload.setVisibility(View.VISIBLE);
+        barDownload.setIndeterminate(true);
+        tvDlStats.setText(t("dl_connecting"));
+        updatePlayAndDataUi();
+
+        final int totalFiles = manifest.files.size();
+        bgExec.execute(() -> SrpGameDataManager.downloadAndExtractModelCache(
+                this,
+                cfg,
+                manifest,
+                cancelDlFlag,
+                new SrpGameDataManager.DownloadCallback() {
+                    @Override
+                    public void onProgress(int pct, double doneMb, double totalMb, double spd) {
+                        mainHandler.post(() -> {
+                            if (pct >= 0) {
+                                barDownload.setIndeterminate(false);
+                                barDownload.setProgress(pct);
+                                tvDlStats.setText(t("cache_dl_fmt", doneMb, totalMb, pct, spd));
+                            } else {
+                                barDownload.setIndeterminate(true);
+                                tvDlStats.setText(t("cache_dl_unk", doneMb, spd));
+                            }
+                        });
+                    }
+
+                    @Override
+                    public void onExtracting(int fileCount) {
+                        mainHandler.post(() -> {
+                            barDownload.setIndeterminate(false);
+                            int pct = totalFiles > 0 ? Math.min(100, (fileCount * 100) / totalFiles) : 0;
+                            barDownload.setProgress(pct);
+                            tvDlStats.setText(t("cache_extract_fmt", fileCount, totalFiles));
+                        });
+                    }
+
+                    @Override
+                    public void onComplete() {
+                        SrpGameDataManager.ModelCacheValidation post =
+                                SrpGameDataManager.validateModelCache(SearchRpLauncherActivity.this, cfg, manifest);
+                        mainHandler.post(() -> {
+                            isDownloading = false;
+                            isSyncingCache = false;
+                            panelDownload.setVisibility(View.GONE);
+                            modelCacheStatus = post;
+                            refreshCacheStatus();
+                            toast(t("cache_done_fmt", post.presentCount, post.expectedCount));
+                        });
+                    }
+
+                    @Override
+                    public void onCancelled() {
+                        mainHandler.post(() -> {
+                            isDownloading = false;
+                            isSyncingCache = false;
+                            panelDownload.setVisibility(View.GONE);
+                            updatePlayAndDataUi();
+                            toast(t("dl_cancelled"));
+                        });
+                    }
+
+                    @Override
+                    public void onError(String message) {
+                        mainHandler.post(() -> {
+                            isDownloading = false;
+                            isSyncingCache = false;
+                            panelDownload.setVisibility(View.GONE);
+                            updatePlayAndDataUi();
+                            toast(t("cache_sync_err", message));
+                        });
+                    }
+                }
+        ));
+    }
+
+    private void proceedToPasswordProbeAndLaunch(final String rawUser) {
         boolean cacheFresh = serverInfo != null && serverInfo.online
                 && (System.currentTimeMillis() - lastServerQueryMs) <= 4500L;
         if (cacheFresh) {
@@ -985,7 +1178,11 @@ public class SearchRpLauncherActivity extends AppCompatActivity {
                     }
                 }
                 cfg.setUcpChannels(bundle.ucpVerify, bundle.ucpPanel);
+                if (bundle.modelCache != null) {
+                    cfg.saveModelCacheConfig(bundle.modelCache);
+                }
                 applyLanguageToUi();
+                checkModelCacheStatusAsync();
 
                 if (bundle.announcement != null && bundle.announcement.enabled) {
                     activeAnnouncement = bundle.announcement;

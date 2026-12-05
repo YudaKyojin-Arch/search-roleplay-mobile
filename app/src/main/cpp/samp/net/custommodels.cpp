@@ -1845,6 +1845,28 @@ void EnqueueFileIfNeeded(uint8_t fileType, uint32_t crc, uint32_t expectedSize)
         return;
     }
 
+    // Also accept PC-style 0x-prefixed filenames (0x%08X or 0x%X) if placed in cache dir
+    const char* ext = (fileType == CCustomModels::FILE_TYPE_TXD) ? "txd" : "dff";
+    char altNames[2][48];
+    snprintf(altNames[0], sizeof(altNames[0]), "0x%08X.%s", crc, ext);
+    snprintf(altNames[1], sizeof(altNames[1]), "0x%X.%s", crc, ext);
+    for (int a = 0; a < 2; ++a)
+    {
+        std::string altPath = s_cacheDir + "/" + altNames[a];
+        if (CCustomModels::CalcFileCrc32(altPath, diskCrc, diskSize) &&
+            diskCrc == crc &&
+            (expectedSize == 0 || diskSize == expectedSize))
+        {
+            if (rename(altPath.c_str(), task.cachePath.c_str()) != 0)
+            {
+                task.cachePath = altPath;
+            }
+            task.state = FileState::Ready;
+            s_files.emplace(key, std::move(task));
+            return;
+        }
+    }
+
     task.state = FileState::Pending;
     s_files.emplace(key, std::move(task));
     s_downloadQueue.push_back(key);
