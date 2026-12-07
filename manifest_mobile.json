@@ -1,16 +1,15 @@
 {
   "schema_version": 1,
   "apk": {
-    "version": "1.0.22",
-    "version_code": 122,
+    "version": "1.0.23",
+    "version_code": 123,
     "mandatory": true,
     "download_url": "https://github.com/YudaKyojin-Arch/search-roleplay-mobile/releases/latest/download/SearchRoleplayMobile.apk",
     "sha256": "",
     "changelog": [
-      "Map row: real San Andreas map with your position marker, tap to go back",
-      "Settings row: FPS counter, Android keyboard and voice chat toggles",
-      "In-game settings are remembered across restarts",
-      "Pause menu keeps the game running in the background"
+      "Map: pinch to zoom, drag to pan, +/- buttons and a back button",
+      "Settings: music volume and sound effects sliders",
+      "Volumes are saved and restored on the next launch"
     ]
   },
   "remote_config": {

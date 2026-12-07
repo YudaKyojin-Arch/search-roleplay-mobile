@@ -39,6 +39,8 @@ struct stSettings
 	float fPassengerTextureY;
 	bool bVoiceChatEnable;
 	int iVoiceChatKey;
+	int iMusicVolume;
+	int iEffectsVolume;
 	float fVoiceChatSize;
 	float fVoiceChatPosX;
 	float fVoiceChatPosY;

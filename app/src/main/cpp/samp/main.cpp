@@ -222,6 +222,10 @@ void DoInitStuff()
 		pGame->SetMaxStats();
 		pGame->ToggleThePassingOfTime(false);
 
+		/* the engine builds its audio mixer during initialisation and starts it
+		   at full volume, so the saved effects level goes in only after that */
+		if (pUI && pUI->pausemenu()) pUI->pausemenu()->applyAudio();
+
 		// voice
 		/*LogVoice("[dbg:samp:load] : module loading...");
 

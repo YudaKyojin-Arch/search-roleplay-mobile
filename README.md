@@ -14,4 +14,4 @@ All-in-One Android Launcher & SA-MP / OpenMP Mobile Client untuk **Search Rolepl
 1. Buat repository GitHub baru bernama `search-roleplay-mobile` (Public) di akun `YudaKyojin-Arch`.
 2. Push isi folder ini ke branch `main`.
 3. Buka tab **Actions** -> workflow **Build & Release Search Roleplay Mobile APK** berjalan otomatis dan menghasilkan artifact `SearchRoleplayMobile.apk`.
-4. Untuk merilis ke halaman Releases (supaya pemain dapat auto-update), naikkan `versionCode` di `app/build.gradle`, lalu buat tag `v1.0.22` dan push ke GitHub.
+4. Untuk merilis ke halaman Releases (supaya pemain dapat auto-update), naikkan `versionCode` di `app/build.gradle`, lalu buat tag `v1.0.23` dan push ke GitHub.

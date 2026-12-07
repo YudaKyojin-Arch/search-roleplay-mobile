@@ -452,6 +452,14 @@ void AND_TouchEvent_hook(int type, int num, int posX, int posY)
 
 	if (pUI != nullptr)
 	{
+		/* the pause menu's map needs the finger id to tell a pinch from a drag */
+		if (pUI->pausemenu() && pUI->pausemenu()->visible())
+		{
+			if (type == 2) pUI->pausemenu()->mapTouch(num, TouchType::push, ImVec2(posX, posY));
+			else if (type == 3) pUI->pausemenu()->mapTouch(num, TouchType::move, ImVec2(posX, posY));
+			else if (type == 1) pUI->pausemenu()->mapTouch(num, TouchType::pop, ImVec2(posX, posY));
+		}
+
 		switch (type)
 		{
 			case 2: // push

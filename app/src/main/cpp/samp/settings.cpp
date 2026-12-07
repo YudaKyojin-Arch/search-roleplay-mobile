@@ -79,6 +79,8 @@ CSettings::CSettings()
 
 	m_Settings.bVoiceChatEnable = reader.GetBoolean("gui", "VoiceChatEnable", true);
 	m_Settings.iVoiceChatKey = reader.GetInteger("gui", "VoiceChatKey", 66);
+	m_Settings.iMusicVolume = reader.GetInteger("gui", "MusicVolume", 100);
+	m_Settings.iEffectsVolume = reader.GetInteger("gui", "EffectsVolume", 100);
 	m_Settings.fVoiceChatSize = reader.GetReal("gui", "VoiceChatSize", 30.0f);
 	m_Settings.fVoiceChatPosX = reader.GetReal("gui", "VoiceChatPosX", 1520.0f);
 	m_Settings.fVoiceChatPosY = reader.GetReal("gui", "VoiceChatPosY", 480.0f);
@@ -104,7 +106,14 @@ CSettings::CSettings()
 		m_Settings.iFPSCounter = ingame.GetBoolean("gui", "fps", m_Settings.iFPSCounter);
 		m_Settings.iAndroidKeyboard = ingame.GetBoolean("gui", "androidkeyboard", m_Settings.iAndroidKeyboard);
 		m_Settings.bVoiceChatEnable = ingame.GetBoolean("gui", "VoiceChatEnable", m_Settings.bVoiceChatEnable);
+		m_Settings.iMusicVolume = ingame.GetInteger("gui", "musicvolume", m_Settings.iMusicVolume);
+		m_Settings.iEffectsVolume = ingame.GetInteger("gui", "effectsvolume", m_Settings.iEffectsVolume);
 	}
+
+	if (m_Settings.iMusicVolume < 0) m_Settings.iMusicVolume = 0;
+	if (m_Settings.iMusicVolume > 100) m_Settings.iMusicVolume = 100;
+	if (m_Settings.iEffectsVolume < 0) m_Settings.iEffectsVolume = 0;
+	if (m_Settings.iEffectsVolume > 100) m_Settings.iEffectsVolume = 100;
 
 	FLog("Settings loaded.");
 }
