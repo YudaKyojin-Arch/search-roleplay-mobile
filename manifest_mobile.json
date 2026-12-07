@@ -1,14 +1,15 @@
 {
   "schema_version": 1,
   "apk": {
-    "version": "1.0.19",
-    "version_code": 119,
+    "version": "1.0.20",
+    "version_code": 120,
     "mandatory": true,
-    "download_url": "https://github.com/Reyhanzz/search-roleplay-mobile/releases/latest/download/SearchRoleplayMobile.apk",
+    "download_url": "https://github.com/YudaKyojin-Arch/search-roleplay-mobile/releases/latest/download/SearchRoleplayMobile.apk",
     "sha256": "",
     "changelog": [
-      "Added automatic 0.3.DL Model Cache validation & pre-download on PLAY NOW: checks cache_manifest.json (335 models) before entering the game and auto-syncs missing/updated models in launcher so no in-game download is needed",
-      "Added fallback support for 0x-prefixed cache filenames in native CCustomModels"
+      "Fixed missing collision on custom 0.3.DL models (COL now read from the embedded DFF chunk)",
+      "Removed the unused voice (TALK) button on textmode servers",
+      "Added Clear Cache button in Settings > Game Data & Storage"
     ]
   },
   "remote_config": {
@@ -20,8 +21,8 @@
     "model_cache": {
       "enabled": true,
       "version": "1",
-      "manifest_url": "https://raw.githubusercontent.com/Reyhanzz/search-roleplay-launcher/main/cache_manifest.json",
-      "zip_url": "https://github.com/Reyhanzz/search-roleplay-launcher/releases/download/cache-v1/SearchRP_ModelCache.zip",
+      "manifest_url": "https://raw.githubusercontent.com/YudaKyojin-Arch/search-roleplay-launcher/main/cache_manifest.json",
+      "zip_url": "https://github.com/YudaKyojin-Arch/search-roleplay-launcher/releases/download/cache-v1/SearchRP_ModelCache.zip",
       "zip_sha256": "cdc7fdada9c703b8dcf697562ca9145091d7da7521ea8e2d85b6cbc79fb3da37",
       "zip_size": 95001561,
       "file_count": 335,

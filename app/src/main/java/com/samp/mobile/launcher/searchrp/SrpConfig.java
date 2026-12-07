@@ -13,6 +13,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+/**
+ * Persistent configuration & native SAMP/settings.ini sync for SearchRP Client.
+ */
 public final class SrpConfig {
     public static final String DEFAULT_SERVER_IP = "104.234.180.159";
     public static final int DEFAULT_SERVER_PORT = 7777;
@@ -21,22 +24,22 @@ public final class SrpConfig {
     public static final String DEFAULT_WEBSITE_URL = "https://searchrp.netlify.app/";
     public static final String DEFAULT_DATA_URL = "https://drive.google.com/file/d/1Ayv5SVww8AS_2PrG9popALZLexgXn9ZJ/view?usp=drive_link";
     public static final String DEFAULT_MODEL_CACHE_MANIFEST_URL =
-            "https://raw.githubusercontent.com/Reyhanzz/search-roleplay-launcher/main/cache_manifest.json";
+            "https://raw.githubusercontent.com/YudaKyojin-Arch/search-roleplay-launcher/main/cache_manifest.json";
     public static final String DEFAULT_MODEL_CACHE_FALLBACK_MANIFEST_URL =
-            "https://github.com/Reyhanzz/search-roleplay-launcher/releases/download/cache-v1/cache_manifest.json";
+            "https://github.com/YudaKyojin-Arch/search-roleplay-launcher/releases/download/cache-v1/cache_manifest.json";
     public static final String DEFAULT_MODEL_CACHE_ZIP_URL =
-            "https://github.com/Reyhanzz/search-roleplay-launcher/releases/download/cache-v1/SearchRP_ModelCache.zip";
+            "https://github.com/YudaKyojin-Arch/search-roleplay-launcher/releases/download/cache-v1/SearchRP_ModelCache.zip";
     public static final String DEFAULT_MODEL_CACHE_SHA256 =
             "cdc7fdada9c703b8dcf697562ca9145091d7da7521ea8e2d85b6cbc79fb3da37";
     public static final String DEFAULT_MODEL_CACHE_VERSION = "1";
 
-    public static final String GITHUB_MOBILE_REPO = "Reyhanzz/search-roleplay-mobile";
+    public static final String GITHUB_MOBILE_REPO = "YudaKyojin-Arch/search-roleplay-mobile";
     public static final String MANIFEST_MOBILE_RAW =
             "https://raw.githubusercontent.com/" + GITHUB_MOBILE_REPO + "/main/manifest_mobile.json";
     public static final String MANIFEST_MOBILE_RELEASE =
             "https://github.com/" + GITHUB_MOBILE_REPO + "/releases/latest/download/manifest_mobile.json";
     public static final String MANIFEST_PC_FALLBACK_RAW =
-            "https://raw.githubusercontent.com/Reyhanzz/search-roleplay-launcher/main/manifest.json";
+            "https://raw.githubusercontent.com/YudaKyojin-Arch/search-roleplay-launcher/main/manifest.json";
 
     private static final String PREFS_NAME = "search_roleplay_mobile_prefs";
 
@@ -239,6 +242,7 @@ public final class SrpConfig {
                 sanitizeHostDir(getServerIp(), getServerPort()));
     }
 
+    // --- Game / Client Settings (Mirrored to SAMP/settings.ini) ---
     public static class ClientIniSettings {
         public int fpsLimit = 60;
         public int chatLines = 9;
@@ -292,7 +296,10 @@ public final class SrpConfig {
         return new File(new File(base, "SAMP"), "settings.ini");
     }
 
-    // Keep existing extra keys under [client]/[debug]/[gui].
+    /**
+     * Write exact INI sections read by native cpp/samp/settings.cpp (INIReader).
+     * Preserves any extra keys the player or modpack added under [client]/[debug]/[gui].
+     */
     public boolean syncSettingsIni(Context ctx, String username, String serverPassword) {
         File iniFile = getSettingsIniFile(ctx);
         File parent = iniFile.getParentFile();
