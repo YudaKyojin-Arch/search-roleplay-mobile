@@ -94,6 +94,18 @@ CSettings::CSettings()
 	m_Settings.iRadarRect = reader.GetBoolean("gui", "radarrect", false);
 	m_Settings.iSkyBox = reader.GetBoolean("gui", "skybox", false);
 	m_Settings.iSnow = reader.GetBoolean("gui", "snow", false);
+
+	/* The launcher rewrites settings.ini from its preferences on every start, so
+	   toggles changed from the in-game menu live in their own file and win here. */
+	sprintf(buff, "%sSAMP/ingame.ini", g_pszStorage);
+	INIReader ingame(buff);
+	if (ingame.ParseError() == 0)
+	{
+		m_Settings.iFPSCounter = ingame.GetBoolean("gui", "fps", m_Settings.iFPSCounter);
+		m_Settings.iAndroidKeyboard = ingame.GetBoolean("gui", "androidkeyboard", m_Settings.iAndroidKeyboard);
+		m_Settings.bVoiceChatEnable = ingame.GetBoolean("gui", "VoiceChatEnable", m_Settings.bVoiceChatEnable);
+	}
+
 	FLog("Settings loaded.");
 }
 
