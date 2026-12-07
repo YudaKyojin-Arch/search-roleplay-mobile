@@ -156,10 +156,7 @@ void InitGame(RPCParameters* rpcParams)
 
 	pPlayerPool->GetLocalPlayer()->HandleClassSelection();
 
-	
-	if (pUI) {
-		pUI->voicebutton()->setVisible(true);
-	}
+	// Server is TEXTMODE, so the voice ("TALK") button is never shown.
 
 	/*if (pVoice && pVoice->recorder()->active())
 	{

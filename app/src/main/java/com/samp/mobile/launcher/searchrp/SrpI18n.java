@@ -3,16 +3,22 @@ package com.samp.mobile.launcher.searchrp;
 import java.util.HashMap;
 import java.util.Map;
 
+/**
+ * Bilingual localization catalog (English / Indonesian) for Search Roleplay Mobile.
+ * Defaults to 'en' with instant live switching to 'id'.
+ */
 public final class SrpI18n {
     private static final Map<String, String> EN = new HashMap<>();
     private static final Map<String, String> ID = new HashMap<>();
 
     static {
+        // Brand & Navigation
         put("brand_sub", "OPEN.MP  |  MOBILE CLIENT", "OPEN.MP  |  KLIEN MOBILE");
         put("tab_home", "Home", "Beranda");
         put("tab_ucp", "UCP Guide", "Panduan UCP");
         put("tab_settings", "Settings", "Pengaturan");
 
+        // Hero & Status
         put("status_checking", "CHECKING...", "MEMERIKSA...");
         put("status_online", "ONLINE", "ONLINE");
         put("status_maint", "MAINTENANCE", "MAINTENANCE");
@@ -26,6 +32,7 @@ public final class SrpI18n {
         put("ip_copied", "Server address copied!", "Alamat server tersalin!");
         put("btn_refresh", "Refresh", "Perbarui");
 
+        // Home Launch Console
         put("lbl_username", "ACCOUNT / UCP USERNAME", "USERNAME AKUN / UCP");
         put("pw_badge_home", "PASSWORD", "PASSWORD");
         put("lbl_no_ucp", "No UCP?", "Belum UCP?");
@@ -46,6 +53,8 @@ public final class SrpI18n {
         put("cache_done_fmt", "Model cache synced (%d/%d)! Tap PLAY NOW to enter.", "Cache model lengkap (%d/%d)! Ketuk MAIN SEKARANG.");
         put("cache_sync_err", "Model cache sync failed: %s", "Gagal sinkronisasi cache model: %s");
         put("cache_manifest_err", "Cannot verify model cache update. Check internet and tap PLAY NOW again.", "Gagal memeriksa update cache model. Periksa internet lalu ketuk MAIN SEKARANG.");
+        put("btn_check_cache", "CHECK CACHE", "CEK CACHE");
+        put("hint_cache_failed", "Model cache not verified yet. Tap CHECK CACHE to retry.", "Cache model belum terverifikasi. Ketuk CEK CACHE untuk mengulang.");
         put("data_ready", "GTA SA Mobile data ready (%s)", "Data GTA SA Mobile siap (%s)");
         put("data_missing", "GTA SA Android data not installed yet", "Data GTA SA Android belum terpasang");
         put("data_partial", "Game cache incomplete (%s) - tap Download", "Cache game belum lengkap (%s) - ketuk Unduh");
@@ -55,6 +64,7 @@ public final class SrpI18n {
         put("btn_discord", "Discord", "Discord");
         put("btn_website", "Website", "Website");
 
+        // Download / Extract Progress
         put("dl_connecting", "Connecting to download server...", "Menghubungkan ke server unduhan...");
         put("dl_downloading", "Downloading %.1f / %.1f MB (%d%%)  •  %.1f MB/s", "Mengunduh %.1f / %.1f MB (%d%%)  •  %.1f MB/s");
         put("dl_downloading_unk", "Downloading %.1f MB  •  %.1f MB/s", "Mengunduh %.1f MB  •  %.1f MB/s");
@@ -65,11 +75,13 @@ public final class SrpI18n {
         put("dl_failed", "Download failed: %s", "Unduhan gagal: %s");
         put("btn_cancel", "Cancel", "Batal");
 
+        // Validation & Alerts
         put("err_empty_user", "Please enter your Account / UCP Username first.", "Masukkan Username Akun / UCP terlebih dahulu.");
         put("err_bad_user", "Username must be 3-20 characters (letters, numbers, underscore only).", "Username harus 3-20 karakter (huruf, angka, atau garis bawah saja).");
         put("err_no_data_launch", "GTA San Andreas Android data is missing in this app folder. Tap DOWNLOAD GAME DATA or copy your GTA data into:\n%s", "Data GTA San Andreas Android belum ada di folder aplikasi ini. Ketuk UNDUH DATA GAME atau salin data GTA ke:\n%s");
         put("err_launch_fail", "Failed starting game: %s", "Gagal menjalankan game: %s");
 
+        // Server Password Modal
         put("pw_eyebrow", "PRIVATE ACCESS  •  SERVER LOCKED", "AKSES TERBATAS  •  SERVER TERKUNCI");
         put("pw_title", "ENTER SERVER PASSWORD", "MASUKKAN PASSWORD SERVER");
         put("pw_field_lbl", "SERVER PASSWORD", "PASSWORD SERVER");
@@ -81,6 +93,7 @@ public final class SrpI18n {
         put("pw_btn_join", "UNLOCK & PLAY", "BUKA & MAIN");
         put("pw_cancelled", "Server password prompt cancelled.", "Pengisian password dibatalkan.");
 
+        // Update & Announcement Banner
         put("upd_req_tag", "REQUIRED UPDATE %s", "UPDATE WAJIB %s");
         put("upd_opt_tag", "UPDATE %s AVAILABLE", "UPDATE %s TERSEDIA");
         put("btn_update", "Update", "Update");
@@ -99,6 +112,7 @@ public final class SrpI18n {
         put("upd_installing", "APK verified! Opening Android installer...", "APK terverifikasi! Membuka installer Android...");
         put("upd_err", "Update failed: %s", "Update gagal: %s");
 
+        // UCP Guide Tab
         put("ucp_title", "UCP REGISTRATION GUIDE", "PANDUAN DAFTAR UCP");
         put("ucp_sub", "Follow these 4 steps to create your Search Roleplay account before playing.", "Ikuti 4 langkah ini untuk membuat akun Search Roleplay sebelum bermain.");
         put("s1_t", "01  •  Join Official Discord", "01  •  Gabung Discord Resmi");
@@ -113,6 +127,7 @@ public final class SrpI18n {
         put("btn_copy_discord", "Copy Link", "Salin Link");
         put("discord_copied", "Discord invite link copied!", "Link Discord tersalin!");
 
+        // Settings Tab
         put("cfg_title", "CLIENT & DISPLAY SETTINGS", "PENGATURAN KLIEN & TAMPILAN");
         put("cfg_sec_perf", "GAMEPLAY & HUD (SAMP/SETTINGS.INI)", "GAMEPLAY & HUD (SAMP/SETTINGS.INI)");
         put("cfg_fps_limit", "FPS Limit", "Batas FPS");
@@ -143,6 +158,12 @@ public final class SrpI18n {
         put("gpu_detected_fmt", "Detected GPU: %s  (%s)", "GPU Terdeteksi: %s  (%s)");
         put("btn_view_log", "View samp_log.txt", "Lihat samp_log.txt");
         put("btn_check_apk", "Check APK Update", "Cek Update APK");
+        put("btn_clear_cache", "Clear Cache", "Hapus Cache");
+        put("clear_cache_title", "Clear model cache?", "Hapus cache model?");
+        put("clear_cache_msg", "Deletes all downloaded 0.3.DL models for this server. They will be downloaded again on the next PLAY NOW.",
+                "Menghapus semua model 0.3.DL yang sudah diunduh untuk server ini. Model akan diunduh ulang saat PLAY NOW berikutnya.");
+        put("clear_cache_ok", "Cache cleared.", "Cache dihapus.");
+        put("clear_cache_busy", "Wait until the current download finishes.", "Tunggu sampai unduhan yang sedang berjalan selesai.");
         put("url_saved", "Data pack URL saved!", "Link data game tersimpan!");
         put("log_empty", "No samp_log.txt found yet. Launch the game at least once first.", "Belum ada samp_log.txt. Jalankan game minimal sekali terlebih dahulu.");
         put("log_title", "SAMP Client Log", "Log Klien SAMP");

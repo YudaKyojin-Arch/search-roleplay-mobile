@@ -38,6 +38,15 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+/**
+ * Official Search Roleplay Mobile All-in-One Launcher & OpenMP/SA-MP Client Entrypoint.
+ * Features:
+ * - GTA San Andreas Noir UI with live EN / ID switching
+ * - Real SA-MP/OpenMP UDP status query + automatic Server Password gate
+ * - Zero-ZArchiver in-app GTA SA 2.10 data cache downloader & smart ZIP extractor
+ * - Real SAMP/settings.ini gameplay & HUD configurator
+ * - Remote Config & GitHub Releases APK Auto-Updater with SHA-256 verification
+ */
 public class SearchRpLauncherActivity extends AppCompatActivity {
 
     private static final long AUTO_REFRESH_MS = 30_000L;
@@ -58,6 +67,7 @@ public class SearchRpLauncherActivity extends AppCompatActivity {
     private boolean isQuerying = false;
     private boolean isCheckingLock = false;
     private boolean isCheckingCache = false;
+    private boolean isScanningModelCache = false;
     private boolean isSyncingCache = false;
     private boolean isDownloading = false;
     private final AtomicBoolean cancelDlFlag = new AtomicBoolean(false);
@@ -69,12 +79,14 @@ public class SearchRpLauncherActivity extends AppCompatActivity {
     private boolean hasPromptedUpdateDialog = false;
     private SrpRemoteManifest.AnnouncementInfo activeAnnouncement = null;
 
+    // Header & Navigation
     private TextView tvBrandSub, btnLangEn, btnLangId;
     private ScrollView mainScroll;
     private View tabHome, tabUcp, tabSettings;
     private ImageView navHomeIco, navUcpIco, navSettingsIco;
     private TextView navHomeLbl, navUcpLbl, navSettingsLbl;
 
+    // Home views
     private View bannerNotice;
     private TextView bannerNoticeTag, bannerNoticeMsg, bannerNoticeAction;
     private LinearLayout pillStatus, pillHeroLocked, btnRefresh, rowCopyIp, badgePwHome, btnPlay;
@@ -92,14 +104,17 @@ public class SearchRpLauncherActivity extends AppCompatActivity {
     private TextView tvDlStats, btnDlCancel;
     private TextView tvHomeDiscord, tvHomeWebsite;
 
+    // UCP Guide views
     private TextView tvUcpTitle, tvUcpSub, tvS1T, tvS1D, tvS2T, tvS2D, tvS3T, tvS3D, tvS4T, tvS4D;
     private TextView btnUcpCopy, btnUcpDiscord;
 
+    // Settings views
     private TextView tvCfgTitle, tvCfgSecPerf, lblCfgFps, lblCfgChat, lblCfgFont, tvChatVal, tvFontVal;
     private TextView fps30, fps60, fps90, fps120;
     private SwitchCompat swFpsCounter, swAndroidKb, swFirstPerson, swCutout, swHpText, swPcMoney, swRadarRect, swVoice;
     private TextView btnCfgReset, btnCfgSave;
     private TextView tvCfgSecData, tvCfgStoragePath, tvCfgGpuInfo, lblCfgDataUrl, btnSaveUrl, btnCfgDlData, btnImportZip, btnViewLog, btnCheckApk, tvVersionFooter;
+    private TextView btnClearCache;
     private EditText editDataUrl;
     private int selectedFps = 60;
     private int selectedChatLines = 9;
@@ -121,6 +136,7 @@ public class SearchRpLauncherActivity extends AppCompatActivity {
         cfg = new SrpConfig(this);
         lang = cfg.getLanguage();
 
+        // Ensure default SAMP/settings.ini exists in Android/data/com.searchroleplay.mobile/files/
         ConfigValidator.validateConfigFiles(this);
 
         bindViews();
@@ -129,7 +145,9 @@ public class SearchRpLauncherActivity extends AppCompatActivity {
         applyLanguageToUi();
         switchTab(0);
         refreshCacheStatus();
+        checkModelCacheStatusAsync();
 
+        // Start GPU detection + live server query + remote manifest sync
         detectGpuAsync();
         refreshServerStatus(true);
         fetchRemoteManifestAsync(false);
@@ -278,6 +296,7 @@ public class SearchRpLauncherActivity extends AppCompatActivity {
         btnViewLog = findViewById(R.id.btn_view_log);
         btnCheckApk = findViewById(R.id.btn_check_apk);
         tvVersionFooter = findViewById(R.id.tv_version_footer);
+        btnClearCache = findViewById(R.id.btn_clear_cache);
     }
 
     private void loadStoredValuesIntoUi() {
@@ -388,6 +407,34 @@ public class SearchRpLauncherActivity extends AppCompatActivity {
             toast(t("upd_checking"));
             fetchRemoteManifestAsync(true);
         });
+        btnClearCache.setOnClickListener(v -> confirmClearCache());
+    }
+
+    private void confirmClearCache() {
+        if (isDownloading || isSyncingCache) {
+            toast(t("clear_cache_busy"));
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(t("clear_cache_title"))
+                .setMessage(t("clear_cache_msg"))
+                .setNegativeButton(t("btn_cancel"), null)
+                .setPositiveButton(t("clear_cache_ok"), (d, w) -> clearCache())
+                .show();
+    }
+
+    private void clearCache() {
+        bgExec.execute(() -> {
+            // Downloaded 0.3.DL models + their manifest; the next PLAY NOW re-downloads what is missing.
+            File cacheRoot = new File(new File(SrpGameDataManager.getGameFilesDir(this), "SAMP"), "cache");
+            com.samp.mobile.launcher.util.Util.delete(cacheRoot);
+            mainHandler.post(() -> {
+                toast(t("clear_cache_ok"));
+                modelCacheStatus = null;
+                refreshCacheStatus();
+                checkModelCacheStatusAsync();
+            });
+        });
     }
 
     private String t(String key) {
@@ -472,6 +519,7 @@ public class SearchRpLauncherActivity extends AppCompatActivity {
         tvCfgGpuInfo.setText(t("gpu_detected_fmt", gpuInfo.label, gpuInfo.renderer));
         btnViewLog.setText(t("btn_view_log"));
         btnCheckApk.setText(t("btn_check_apk"));
+        btnClearCache.setText(t("btn_clear_cache"));
     }
 
     private void switchTab(int idx) {
@@ -524,6 +572,7 @@ public class SearchRpLauncherActivity extends AppCompatActivity {
         toast(t("cfg_saved"));
     }
 
+    // ==================== LIVE UDP SERVER QUERY ====================
     private void refreshServerStatus(boolean showChecking) {
         if (isQuerying) return;
         isQuerying = true;
@@ -600,6 +649,7 @@ public class SearchRpLauncherActivity extends AppCompatActivity {
         }
     }
 
+    // ==================== CACHE STATUS & PLAY LAUNCH FLOW ====================
     private void refreshCacheStatus() {
         bgExec.execute(() -> {
             SrpGameDataManager.CacheStatus st = SrpGameDataManager.inspectCache(this);
@@ -624,7 +674,7 @@ public class SearchRpLauncherActivity extends AppCompatActivity {
             tvBtnPlay.setTextColor(ContextCompat.getColor(this, R.color.srp_text_main));
             return;
         }
-        if (isCheckingCache) {
+        if ((isScanningModelCache || isCheckingCache) && cacheStatus.installed) {
             btnPlay.setEnabled(false);
             tvBtnPlay.setText(t("btn_checking_cache"));
             tvLaunchHint.setText(t("cache_checking"));
@@ -641,6 +691,20 @@ public class SearchRpLauncherActivity extends AppCompatActivity {
         if (cacheStatus.installed) {
             tvDataStatus.setText(t("data_ready", SrpGameDataManager.formatSize(cacheStatus.totalBytes)));
             tvDataStatus.setTextColor(ContextCompat.getColor(this, R.color.srp_emerald));
+
+            // Block PLAY until a model cache check has produced a manifest-backed result
+            boolean modelCheckMissing = cfg.isModelCacheEnabled()
+                    && (modelCacheStatus == null || !modelCacheStatus.manifestAvailable);
+            if (modelCheckMissing) {
+                btnPlay.setBackgroundResource(R.drawable.srp_btn_gold);
+                icoBtnPlay.setImageResource(R.drawable.ic_srp_download);
+                icoBtnPlay.setColorFilter(ContextCompat.getColor(this, R.color.srp_bg));
+                tvBtnPlay.setText(t("btn_check_cache"));
+                tvBtnPlay.setTextColor(ContextCompat.getColor(this, R.color.srp_bg));
+                tvLaunchHint.setText(t("hint_cache_failed"));
+                tvLaunchHint.setTextColor(ContextCompat.getColor(this, R.color.srp_gold));
+                return;
+            }
 
             boolean needModelSync = cfg.isModelCacheEnabled()
                     && modelCacheStatus != null
@@ -692,7 +756,8 @@ public class SearchRpLauncherActivity extends AppCompatActivity {
     }
 
     private void onPlayPrimaryClicked() {
-        if (isDownloading || isCheckingLock || isCheckingCache) return;
+        if (isDownloading || isCheckingLock
+                || ((isScanningModelCache || isCheckingCache) && cacheStatus.installed)) return;
 
         if (pendingApkUpdate != null && pendingApkUpdate.mandatory) {
             showApkUpdateDialog(pendingApkUpdate);
@@ -711,6 +776,13 @@ public class SearchRpLauncherActivity extends AppCompatActivity {
                 && !modelCacheStatus.valid;
         if (knownIncomplete && activeCacheManifest != null) {
             startModelCacheDownload(activeCacheManifest);
+            return;
+        }
+
+        boolean modelCheckMissing = cfg.isModelCacheEnabled()
+                && (modelCacheStatus == null || !modelCacheStatus.manifestAvailable);
+        if (modelCheckMissing) {
+            checkModelCacheStatusAsync();
             return;
         }
 
@@ -744,7 +816,14 @@ public class SearchRpLauncherActivity extends AppCompatActivity {
     }
 
     private void checkModelCacheStatusAsync() {
-        if (!cfg.isModelCacheEnabled()) return;
+        if (!cfg.isModelCacheEnabled()) {
+            modelCacheStatus = null;
+            updatePlayAndDataUi();
+            return;
+        }
+        if (isScanningModelCache || isCheckingCache) return;
+        isScanningModelCache = true;
+        updatePlayAndDataUi();
         bgExec.execute(() -> {
             SrpRemoteManifest.ModelCacheManifest manifest =
                     SrpRemoteManifest.fetchModelCacheManifest(cfg.getModelCacheManifestUrl());
@@ -755,11 +834,11 @@ public class SearchRpLauncherActivity extends AppCompatActivity {
                         ? activeCacheManifest
                         : SrpGameDataManager.loadLocalCacheManifest(this);
             }
-            if (manifest == null) return;
             SrpGameDataManager.ModelCacheValidation val =
                     SrpGameDataManager.validateModelCache(this, cfg, manifest);
             final SrpRemoteManifest.ModelCacheManifest finalMan = manifest;
             mainHandler.post(() -> {
+                isScanningModelCache = false;
                 activeCacheManifest = finalMan;
                 modelCacheStatus = val;
                 updatePlayAndDataUi();
@@ -954,6 +1033,7 @@ public class SearchRpLauncherActivity extends AppCompatActivity {
             return;
         }
 
+        // Ensure GPU *.RENAME.* textures, SAMP/fonts/arial_bold.ttf, and case-sensitive files are repaired before launch
         SrpGameDataManager.prepareAndRepairCache(this, getResolvedGpuExt());
         cfg.syncSettingsIni(this, username, serverPassword);
         try {
@@ -964,6 +1044,7 @@ public class SearchRpLauncherActivity extends AppCompatActivity {
         }
     }
 
+    // ==================== GAME DATA DOWNLOADER & LOCAL ZIP IMPORTER ====================
     private void openLocalZipPicker() {
         if (isDownloading) return;
         try {
@@ -1132,6 +1213,7 @@ public class SearchRpLauncherActivity extends AppCompatActivity {
         ));
     }
 
+    // ==================== REMOTE MANIFEST & APK AUTO-UPDATER ====================
     private void fetchRemoteManifestAsync(boolean manualCheck) {
         bgExec.execute(() -> {
             SrpRemoteManifest.ManifestBundle bundle = SrpRemoteManifest.fetch();
@@ -1337,6 +1419,7 @@ public class SearchRpLauncherActivity extends AppCompatActivity {
         }
     }
 
+    // ==================== HELPERS ====================
     private void showSampLogDialog() {
         bgExec.execute(() -> {
             String log = SrpGameDataManager.readTailLog(this, 140);

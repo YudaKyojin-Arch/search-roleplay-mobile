@@ -61,10 +61,13 @@ public class Util {
 
 
     public static void delete(File file) {
-        if (file.exists()) {
+        if (file != null && file.exists()) {
             if (file.isDirectory()) {
-                for (File f : file.listFiles()) {
-                    delete(f);
+                File[] children = file.listFiles();
+                if (children != null) {
+                    for (File f : children) {
+                        delete(f);
+                    }
                 }
             }
             file.delete();

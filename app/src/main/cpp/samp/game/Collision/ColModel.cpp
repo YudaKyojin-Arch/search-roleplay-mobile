@@ -146,14 +146,26 @@ void CColModel::RemoveTrianglePlanes() {
         m_pColData->RemoveTrianglePlanes();
 }
 
+// Delegate to the engine's own pool-backed operators, the same pair CFileLoader uses when it
+// loads a COL. (The stub used to log and return nothing, i.e. UB, so `new CColModel` was unusable.)
 void* CColModel::operator new(size_t size) {
-    FLog("Err no func CColModel::operator new(unsigned size)");
-   // return GetColModelPool()->New();
+    static auto fn = reinterpret_cast<void* (*)(size_t)>(
+        dlsym(CHook::lib, VER_x32 ? "_ZN9CColModelnwEj" : "_ZN9CColModelnwEm"));
+    if (!fn) {
+        FLog("CColModel::operator new: engine symbol missing");
+        return nullptr;
+    }
+    return fn(size);
 }
 
 void CColModel::operator delete(void* data) {
-    FLog("Err no func CColModel::operator delete(void* data)");
-   // GetColModelPool()->Delete(static_cast<CColModel*>(data));
+    static auto fn = reinterpret_cast<void (*)(void*)>(
+        dlsym(CHook::lib, "_ZN9CColModeldlEPv"));
+    if (!fn) {
+        FLog("CColModel::operator delete: engine symbol missing");
+        return;
+    }
+    fn(data);
 }
 
 
