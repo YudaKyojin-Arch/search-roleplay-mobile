@@ -1,15 +1,16 @@
 {
   "schema_version": 1,
   "apk": {
-    "version": "1.0.20",
-    "version_code": 120,
+    "version": "1.0.21",
+    "version_code": 121,
     "mandatory": true,
     "download_url": "https://github.com/YudaKyojin-Arch/search-roleplay-mobile/releases/latest/download/SearchRoleplayMobile.apk",
     "sha256": "",
     "changelog": [
-      "Fixed missing collision on custom 0.3.DL models (COL now read from the embedded DFF chunk)",
-      "Removed the unused voice (TALK) button on textmode servers",
-      "Added Clear Cache button in Settings > Game Data & Storage"
+      "Added in-game pause menu: open with Back/ESC, translucent panel over the live game world",
+      "Resume and Quit game rows, plus live Online/Offline connection indicator",
+      "Back closes the on-screen keyboard first, so input is never trapped",
+      "Tap outside the panel to close the menu"
     ]
   },
   "remote_config": {

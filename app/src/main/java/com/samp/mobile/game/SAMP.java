@@ -409,6 +409,8 @@ public class SAMP extends GTASA implements CustomKeyboard.InputListener, HeightP
 
     public native void onEventBackPressed();
 
+    public native void onTogglePauseMenu();
+
     @Override
     public void onBackPressed() {
         if (mDialog != null && mDialog.isShow) {
@@ -420,13 +422,19 @@ public class SAMP extends GTASA implements CustomKeyboard.InputListener, HeightP
             return;
         }
         onEventBackPressed();
+        onTogglePauseMenu();
     }
 
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if(keyCode == KeyEvent.KEYCODE_BACK)
         {
-            onEventBackPressed();
+            if (mKeyboard != null && mKeyboard.IsShowing()) {
+                mKeyboard.HideInputLayout();
+                onEventBackPressed();
+            } else {
+                onTogglePauseMenu();
+            }
         }
         return super.onKeyDown(keyCode, event);
     }

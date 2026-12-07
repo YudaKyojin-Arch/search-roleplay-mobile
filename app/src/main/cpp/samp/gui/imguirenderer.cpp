@@ -13,10 +13,10 @@ void ImGuiRenderer::drawLine(const ImVec2& a, const ImVec2& b, const ImColor& co
 	m_drawList->AddLine(a, b, color, thickness);
 }
 
-void ImGuiRenderer::drawRect(const ImVec2& a, const ImVec2& b, const ImColor& color, bool fill, float thickness)
+void ImGuiRenderer::drawRect(const ImVec2& a, const ImVec2& b, const ImColor& color, bool fill, float thickness, float rounding)
 {
-	fill ? m_drawList->AddRectFilled(a, b, color) :
-		m_drawList->AddRect(a, b, color, 0.0f, 15, thickness);
+	fill ? m_drawList->AddRectFilled(a, b, color, rounding) :
+		m_drawList->AddRect(a, b, color, rounding, 15, thickness);
 }
 
 void ImGuiRenderer::drawRectFilledMulticolor(const ImVec2& a, const ImVec2& b,

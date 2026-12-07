@@ -49,9 +49,14 @@ ButtonPanel::ButtonPanel()
 		if (pNetGame && m_bEsc->visible()) {
 			CTextDrawPool* pTextDrawPool = pNetGame->GetTextDrawPool();
 			if (pTextDrawPool) {
-				pTextDrawPool->SetSelectState(false, 0);
+				if (pTextDrawPool->GetState()) {
+					pTextDrawPool->SetSelectState(false, 0);
+					return;
+				}
 			}
-		}});
+		}
+		if (pUI && pUI->pausemenu()) pUI->pausemenu()->toggle();
+	});
 	m_bAlt->setCallback([m_bAlt]() {
 		if(m_bAlt->visible())
 			LocalPlayerKeys.bKeys[ePadKeys::KEY_WALK] = true;

@@ -105,6 +105,13 @@ bool UI::initialize()
     //this->addChild(d_label);
    // d_label->setPosition(ImVec2(3.0, 55.0));
 
+	/* added last so it draws above every other widget */
+	m_pauseMenu = new PauseMenu();
+	this->addChild(m_pauseMenu);
+	m_pauseMenu->setFixedSize(size());
+	m_pauseMenu->setPosition(ImVec2(0.0f, 0.0f));
+	m_pauseMenu->setVisible(false);
+
 	return true;
 }
 
@@ -156,6 +163,12 @@ void UI::touchEvent(const ImVec2& pos, TouchType type)
 	if (m_keyboard->visible() && m_keyboard->contains(pos))
 	{
 		m_keyboard->touchEvent(pos, type);
+		return;
+	}
+
+	if (m_pauseMenu && m_pauseMenu->visible())
+	{
+		m_pauseMenu->touchEvent(pos, type);
 		return;
 	}
 

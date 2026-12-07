@@ -286,6 +286,27 @@ extern "C" {
 				pJavaWrapper->HideKeyboard();
 		}
 	}
+	JNIEXPORT void JNICALL Java_com_samp_mobile_game_SAMP_onTogglePauseMenu(JNIEnv *pEnv, jobject thiz)
+	{
+		static uint32_t lastTick = 0;
+
+		if(!pUI || !pUI->pausemenu()) return;
+
+		/* one press arrives twice: from onKeyDown and again from onBackPressed */
+		uint32_t now = GetTickCount();
+		if(now - lastTick < 300) return;
+		lastTick = now;
+
+		/* closing input consumes the press, so back never closes the keyboard and opens the menu */
+		if(pUI->keyboard()->visible())
+		{
+			pUI->keyboard()->hide();
+			return;
+		}
+		if(pUI->dialog()->visible()) return;
+
+		pUI->pausemenu()->toggle();
+	}
 	JNIEXPORT void JNICALL Java_com_samp_mobile_game_SAMP_onCustomModelDownloaded(JNIEnv *pEnv, jobject thiz, jint fileType, jint crc, jboolean success)
 	{
 		CCustomModels::OnHttpDownloadFinished(

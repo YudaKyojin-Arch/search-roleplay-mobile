@@ -24,6 +24,7 @@
 #include "samp_widgets/buttonpanel.h"
 #include "samp_widgets/playertablist.h"
 #include "samp_widgets/voicebutton.h"
+#include "samp_widgets/pausemenu.h"
 
 #include "samp_widgets/dialogs/dialog.h"
 
@@ -54,6 +55,7 @@ public:
 	ButtonPanel* buttonpanel() const { return m_buttonPanel; }
 	PlayerTabList* playertablist() const { return m_playerTabList; }
 	VoiceButton* voicebutton() const { return m_voiceButton; }
+	PauseMenu* pausemenu() const { return m_pauseMenu; }
 
 	static const ImColor fixcolor(uint32_t color) {
 		return ImColor(
@@ -96,6 +98,7 @@ private:
 	ButtonPanel* m_buttonPanel;
 	PlayerTabList* m_playerTabList;
 	VoiceButton* m_voiceButton;
+	PauseMenu* m_pauseMenu = nullptr;
 	Label* label;
     Label* label2;
     Label* label3;
