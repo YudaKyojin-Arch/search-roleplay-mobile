@@ -18,7 +18,7 @@ extern CJavaWrapper* pJavaWrapper;
 extern CSettings* pSettings;
 
 /* shortcut: app version is duplicated from app/build.gradle, bump both together */
-#define SRP_MOBILE_VERSION "1.0.27"
+#define SRP_MOBILE_VERSION "1.0.28"
 
 #define ROW_COUNT 4
 #define SETTINGS_ROW_COUNT 6
