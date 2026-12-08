@@ -1,15 +1,15 @@
 {
   "schema_version": 1,
   "apk": {
-    "version": "1.0.23",
-    "version_code": 123,
+    "version": "1.0.24",
+    "version_code": 124,
     "mandatory": true,
     "download_url": "https://github.com/YudaKyojin-Arch/search-roleplay-mobile/releases/latest/download/SearchRoleplayMobile.apk",
     "sha256": "",
     "changelog": [
-      "Map: pinch to zoom, drag to pan, +/- buttons and a back button",
-      "Settings: music volume and sound effects sliders",
-      "Volumes are saved and restored on the next launch"
+      "Map: now the game's own pause map instead of a copy",
+      "Map: radar sections stream as you drag, so the whole island loads",
+      "Map: pinch, drag and the +/- buttons keep the original feel"
     ]
   },
   "remote_config": {

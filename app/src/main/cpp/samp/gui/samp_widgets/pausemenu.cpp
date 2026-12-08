@@ -3,7 +3,9 @@
 #include "../gui.h"
 #include "../../main.h"
 #include "../../settings.h"
+#include "../../vendor/armhook/patch.h"
 #include "../../game/game.h"
+#include "../../game/Timer.h"
 #include "../../game/Textures/TextureDatabaseRuntime.h"
 #include "../../net/netgame.h"
 #include "../../util/CUtil.h"
@@ -16,116 +18,67 @@ extern CJavaWrapper* pJavaWrapper;
 extern CSettings* pSettings;
 
 /* shortcut: app version is duplicated from app/build.gradle, bump both together */
-#define SRP_MOBILE_VERSION "1.0.23"
+#define SRP_MOBILE_VERSION "1.0.24"
 
 #define ROW_COUNT 4
 #define SETTINGS_ROW_COUNT 6
-#define MAP_TILES 12
-#define MAP_TILE_TOTAL (MAP_TILES * MAP_TILES)
-#define MAP_ZOOM_MIN 1.0f
-#define MAP_ZOOM_MAX 6.0f
-#define MAP_ZOOM_STEP 1.6f
 
 enum eHomeRow { HOME_RESUME, HOME_MAP, HOME_SETTINGS, HOME_QUIT };
 enum eSettingsRow { SET_FPS, SET_KEYBOARD, SET_VOICE, SET_MUSIC, SET_EFFECTS, SET_BACK };
-
 enum eMapButton { MAP_BTN_NONE, MAP_BTN_IN, MAP_BTN_OUT, MAP_BTN_BACK };
 
-/* The big map is the engine's own radar tiles: radar00..radar143, exactly the
-   sprites the front end map (Menu_MapRender -> CRadar::DrawRadarSectionMap)
-   draws in its own 12x12 loop. CRadar::RequestMapSection resolves them with a
-   name-only TextureDatabaseRuntime::GetTexture call, so CUtil::GetTexture is
-   tried first and a few dictionary names follow as fallback. CUtil is null
-   safe: a missing database or sprite simply returns null. */
-static RwTexture* s_mapTiles[MAP_TILE_TOTAL];
-static bool s_bMapTried = false;
-static bool s_bMapReady = false;
-
-static const char* s_mapDbs[] = { "radar", "gta3", "gta_int", "txd", "mobile", "menu" };
-#define MAP_DB_COUNT ((int)(sizeof(s_mapDbs) / sizeof(s_mapDbs[0])))
-
-/* TextureDatabaseRuntime::GetTexture walks every dictionary the engine already
-   has registered, so asking it first usually hits without opening anything.
-   The name list then covers data packs where the tiles sit in a dictionary the
-   client has to register itself. CUtil is null safe throughout. */
-static RwTexture* LoadMapTile(const char* name)
+/* The map page is the game's own pause map, not a lookalike. These are the
+   exact three functions the front end runs for its map screen:
+     Menu_MapInitPause  centres on the player and clamps to the island
+     Menu_MapUpdate(dt) wraps the whole gesture layer (drag, pinch, double tap,
+                        the +/- buttons) and polls the pointers itself
+     Menu_MapRender     draws the 144 radar sections plus labels and buttons
+   Nothing is reimplemented here, so pan and zoom behave like the original. */
+static void MapInitPause()
 {
-	RwTexture* tex = CUtil::GetTexture(name);
-	if (tex) return tex;
-
-	for (int d = 0; d < MAP_DB_COUNT; d++)
-	{
-		tex = CUtil::LoadTextureFromDB(s_mapDbs[d], name);
-		if (tex) return tex;
-	}
-
-	return nullptr;
+	CHook::CallFunction<void>(g_libGTASA + (VER_x32 ? 0x2A99BC + 1 : 0x368994));
 }
 
-/* Single lookup used for both the probe and the grid. */
-static void LoadMapTiles()
+static void MapUpdate(float dt)
 {
-	if (s_bMapTried) return;
-	s_bMapTried = true;
-
-	/* The client opens mobile/txd/gta3/gta_int/cutscene/player/menu at start and
-	   never the radar dictionary, so when radar00 is not visible anywhere it is
-	   opened here once. DF_Default lets the engine pick the format this device
-	   can actually decode; a data pack without the file simply returns null. */
-	s_mapTiles[0] = LoadMapTile("radar00");
-	if (!s_mapTiles[0])
-	{
-		TextureDatabaseRuntime* radar =
-			TextureDatabaseRuntime::Load("radar", false, TextureDatabaseFormat::DF_Default);
-
-		if (radar)
-		{
-			TextureDatabaseRuntime::Register(radar);
-			s_mapTiles[0] = LoadMapTile("radar00");
-		}
-	}
-
-	int loaded = (s_mapTiles[0] && s_mapTiles[0]->raster) ? 1 : 0;
-	char name[16];
-
-	for (int i = 1; i < MAP_TILE_TOTAL; i++)
-	{
-		snprintf(name, sizeof(name), "radar%02d", i);
-
-		s_mapTiles[i] = LoadMapTile(name);
-		if (s_mapTiles[i] && s_mapTiles[i]->raster) loaded++;
-	}
-
-	/* a handful of sections are open ocean and ship without a sprite, so a
-	   perfect 144/144 is not expected; most of the grid means we have the map */
-	s_bMapReady = loaded >= (MAP_TILE_TOTAL * 3) / 4;
-	FLog("PauseMenu: radar tiles %d/%d", loaded, MAP_TILE_TOTAL);
+	CHook::CallFunction<void>(g_libGTASA + (VER_x32 ? 0x2A9AB8 + 1 : 0x368A58), dt);
 }
 
-/* Player position as a 0..1 point on the 6000x6000 map square
-   (same mapping the engine uses for its radar tiles). */
-static bool PlayerMapPoint(ImVec2& out)
+static void MapRender()
 {
-	if (!pNetGame) return false;
-
-	CPlayerPool* pool = pNetGame->GetPlayerPool();
-	if (!pool) return false;
-
-	CLocalPlayer* local = pool->GetLocalPlayer();
-	if (!local) return false;
-
-	CPlayerPed* ped = local->GetPlayerPed();
-	if (!ped || !ped->m_pPed) return false;
-
-	CVector pos = ped->m_pPed->GetPosition();
-	out.x = (pos.x + 3000.0f) / 6000.0f;
-	out.y = (3000.0f - pos.y) / 6000.0f;
-	return out.x >= 0.0f && out.x <= 1.0f && out.y >= 0.0f && out.y <= 1.0f;
+	CHook::CallFunction<void>(g_libGTASA + (VER_x32 ? 0x2AAD00 + 1 : 0x3699C0));
 }
 
-static bool PointInRect(const ImVec2& p, const ImVec2& a, const ImVec2& size)
+/* The map view lives in the single gMobileMenu object: zoom at +0x78 is half
+   the visible span in map units, the centre at +0x7c/+0x80 (armv7 +0x58/+0x5c/
+   +0x60, that build is 0x20 bytes smaller). The engine's own +/- buttons and
+   drag write those same floats, so writing them here is the original behaviour
+   rather than a copy of it. */
+static float* MapZoom()
 {
-	return p.x >= a.x && p.x < a.x + size.x && p.y >= a.y && p.y < a.y + size.y;
+	return (float*)(g_libGTASA + (VER_x32 ? 0x6E0074 : 0x8BE780) + (VER_x32 ? 0x58 : 0x78));
+}
+
+static float* MapCentreX() { return MapZoom() + 1; }
+static float* MapCentreY() { return MapZoom() + 2; }
+
+/* the island square the engine's map works in, and the zoom range MapUpdate
+   clamps to */
+#define MAP_WIDTH 640.0f
+#define MAP_HEIGHT 448.0f
+#define MAP_ZOOM_MIN 300.0f
+#define MAP_ZOOM_MAX 1100.0f
+#define MAP_ZOOM_STEP 1.35f
+
+/* Menu_MapRender stretches m_pWidgets[WIDGET_MAP] to the whole screen and
+   nothing ever shrinks it back, which would leave an invisible blocker over
+   the HUD for the rest of the session. Both engine calls get a null slot
+   instead: the draw falls back to the screen size it already read, and the
+   update skips its own pointer gestures, which we drive ourselves. */
+static void** MapWidgetSlot()
+{
+	void** widgets = *(void***)(g_libGTASA + (VER_x32 ? 0x679474 : 0x850910));
+	return widgets ? &widgets[0x96] : nullptr;
 }
 
 static float FingerDistance(const ImVec2& a, const ImVec2& b)
@@ -133,6 +86,11 @@ static float FingerDistance(const ImVec2& a, const ImVec2& b)
 	float dx = a.x - b.x;
 	float dy = a.y - b.y;
 	return sqrtf(dx * dx + dy * dy);
+}
+
+static bool PointInRect(const ImVec2& p, const ImVec2& a, const ImVec2& size)
+{
+	return p.x >= a.x && p.x < a.x + size.x && p.y >= a.y && p.y < a.y + size.y;
 }
 
 /* The launcher rewrites SAMP/settings.ini from its own preferences on every
@@ -178,10 +136,7 @@ PauseMenu::PauseMenu()
 	m_page = PAGE_HOME;
 	m_iPressedRow = -1;
 
-	m_mapCenter = ImVec2(0.5f, 0.5f);
-	m_mapZoom = MAP_ZOOM_MIN;
 	m_mapLast = ImVec2(0.0f, 0.0f);
-	m_mapMoved = false;
 
 	m_mapFinger[0] = ImVec2(0.0f, 0.0f);
 	m_mapFinger[1] = ImVec2(0.0f, 0.0f);
@@ -267,20 +222,23 @@ void PauseMenu::openPage(Page page)
 
 	if (page != PAGE_MAP) return;
 
-	if (!s_bMapTried) LoadMapTiles();
+	/* the radar tiles live in their own texture database and nothing else in
+	   the client loads it; Menu_MapRender draws from it */
+	if (!TextureDatabaseRuntime::GetDatabase("radar"))
+		TextureDatabaseRuntime::Register(
+			TextureDatabaseRuntime::Load("radar", false, TextureDatabaseFormat::DF_Default));
 
-	/* the front end map opens on the player, so do the same */
-	ImVec2 me;
-	m_mapCenter = PlayerMapPoint(me) ? me : ImVec2(0.5f, 0.5f);
-	m_mapZoom = MAP_ZOOM_MIN;
-	m_mapMoved = false;
+	/* the map has to know the zoom before it recentres, it reads it to decide
+	   how far the centre may move */
+	*MapZoom() = MAP_ZOOM_MIN;
+	MapInitPause();
+
 	m_mapDown[0] = false;
 	m_mapDown[1] = false;
 	m_mapButton[0] = MAP_BTN_NONE;
 	m_mapButton[1] = MAP_BTN_NONE;
 	m_mapDragSlot = -1;
 	m_mapPinch = 0.0f;
-	clampMapCenter();
 }
 
 void PauseMenu::activate(int row, const ImVec2& pos)
@@ -352,25 +310,15 @@ void PauseMenu::activate(int row, const ImVec2& pos)
 	}
 }
 
-void PauseMenu::mapRect(ImVec2& origin, float& side)
-{
-	ImVec2 screen = size();
-
-	side = screen.x < screen.y ? screen.x : screen.y;
-	side *= 0.84f;
-	origin = ImVec2((screen.x - side) * 0.5f, (screen.y - side) * 0.5f);
-}
-
 void PauseMenu::mapZoomButtons(ImVec2& plus, ImVec2& minus, float& box)
 {
-	ImVec2 origin;
-	float side;
-	mapRect(origin, side);
+	/* the engine's own map fills the screen, so the buttons sit in the corner */
+	ImVec2 screen = size();
 
 	box = pUI->ScaleY(84.0f);
 	float gap = pUI->ScaleY(16.0f);
 
-	plus = ImVec2(origin.x + side - box - gap, origin.y + side - box * 2.0f - gap * 2.0f);
+	plus = ImVec2(screen.x - box - gap, screen.y - box * 2.0f - gap * 2.0f);
 	minus = ImVec2(plus.x, plus.y + box + gap);
 }
 
@@ -382,64 +330,54 @@ void PauseMenu::mapBackButton(ImVec2& pos, ImVec2& box)
 	pos = ImVec2(screen.x - box.x - pUI->ScaleX(48.0f), pUI->ScaleY(28.0f));
 }
 
-void PauseMenu::clampMapCenter()
+/* Same clamp Menu_MapInitPause applies: the visible half width is the zoom
+   itself on a square-ish screen, more when the screen is wider than 1.8:1,
+   and the whole canvas is 640x448 map units. */
+void PauseMenu::clampMapCentre()
 {
-	float half = 0.5f / m_mapZoom;
+	float zoom = *MapZoom();
+	float w = (float)RsGlobal->maximumWidth;
+	float h = (float)RsGlobal->maximumHeight;
+	float spanX = (w / h > 1.8f) ? zoom : zoom * w / h;
 
-	/* at zoom 1 the whole island is visible, so there is nothing to pan */
-	if (half >= 0.5f)
-	{
-		m_mapCenter = ImVec2(0.5f, 0.5f);
-		return;
-	}
+	float x = *MapCentreX();
+	if (x - zoom > 0.0f) x = zoom;
+	if (x + spanX < MAP_WIDTH) x = MAP_WIDTH - spanX;
+	*MapCentreX() = x;
 
-	if (m_mapCenter.x < half) m_mapCenter.x = half;
-	if (m_mapCenter.x > 1.0f - half) m_mapCenter.x = 1.0f - half;
-	if (m_mapCenter.y < half) m_mapCenter.y = half;
-	if (m_mapCenter.y > 1.0f - half) m_mapCenter.y = 1.0f - half;
+	float y = *MapCentreY();
+	if (y - zoom > 0.0f) y = zoom;
+	if (y + zoom < MAP_HEIGHT) y = MAP_HEIGHT - zoom;
+	*MapCentreY() = y;
 }
 
-void PauseMenu::panMap(float dx, float dy)
+/* The engine re-derives the visible span from the zoom every frame and pulls
+   the centre back onto the canvas in Menu_MapUpdate, so the same clamp runs
+   here to keep the values sane between frames. */
+void PauseMenu::mapPan(const ImVec2& delta)
 {
-	m_mapCenter.x -= dx;
-	m_mapCenter.y -= dy;
-	clampMapCenter();
+	/* Menu_MapUpdate's own drag converts one pixel to 448/H world units and
+	   adds it to the centre, so the map follows the finger on both axes. That
+	   factor is zoom-independent in the engine, mirrored here unchanged. */
+	float perPixel = MAP_HEIGHT / (float)RsGlobal->maximumHeight;
+
+	*MapCentreX() += delta.x * perPixel;
+	*MapCentreY() += delta.y * perPixel;
+	clampMapCentre();
 }
 
-/* scales the view while keeping the world point under anchor in place, which
-   is what makes a pinch feel attached to the fingers */
-void PauseMenu::zoomAt(float zoom, const ImVec2& anchor)
+/* Zoom is the engine's own scale: Menu_MapRender draws each radar section
+   H*zoom/2240 pixels deep, so a bigger number is closer in. Menu_MapUpdate
+   clamps it to 300..1100 and its pinch multiplies the zoom by the ratio of the
+   finger distances, which is exactly the factor this takes. */
+void PauseMenu::mapScaleZoom(float factor)
 {
-	if (zoom < MAP_ZOOM_MIN) zoom = MAP_ZOOM_MIN;
-	if (zoom > MAP_ZOOM_MAX) zoom = MAP_ZOOM_MAX;
-	if (zoom == m_mapZoom) return;
+	float next = *MapZoom() * factor;
 
-	ImVec2 origin;
-	float side;
-	mapRect(origin, side);
+	if (next < MAP_ZOOM_MIN) next = MAP_ZOOM_MIN;
+	if (next > MAP_ZOOM_MAX) next = MAP_ZOOM_MAX;
 
-	ImVec2 mid(origin.x + side * 0.5f, origin.y + side * 0.5f);
-	float old = side * m_mapZoom;
-
-	float u = m_mapCenter.x + (anchor.x - mid.x) / old;
-	float v = m_mapCenter.y + (anchor.y - mid.y) / old;
-
-	m_mapZoom = zoom;
-
-	float now = side * m_mapZoom;
-	m_mapCenter.x = u - (anchor.x - mid.x) / now;
-	m_mapCenter.y = v - (anchor.y - mid.y) / now;
-	clampMapCenter();
-}
-
-void PauseMenu::setMapZoom(float zoom)
-{
-	ImVec2 origin;
-	float side;
-	mapRect(origin, side);
-
-	/* buttons zoom around the middle of the window */
-	zoomAt(zoom, ImVec2(origin.x + side * 0.5f, origin.y + side * 0.5f));
+	*MapZoom() = next;
 }
 
 void PauseMenu::mapTouch(int id, TouchType type, const ImVec2& pos)
@@ -451,10 +389,6 @@ void PauseMenu::mapTouch(int id, TouchType type, const ImVec2& pos)
 
 	int slot = id;
 
-	ImVec2 origin;
-	float side;
-	mapRect(origin, side);
-
 	ImVec2 plus, minus;
 	float box;
 	mapZoomButtons(plus, minus, box);
@@ -462,7 +396,6 @@ void PauseMenu::mapTouch(int id, TouchType type, const ImVec2& pos)
 	ImVec2 back, backBox;
 	mapBackButton(back, backBox);
 
-	bool inMap = PointInRect(pos, origin, ImVec2(side, side));
 	bool onPlus = PointInRect(pos, plus, ImVec2(box, box));
 	bool onMinus = PointInRect(pos, minus, ImVec2(box, box));
 	bool onBack = PointInRect(pos, back, backBox);
@@ -485,21 +418,18 @@ void PauseMenu::mapTouch(int id, TouchType type, const ImVec2& pos)
 			return;
 		}
 
-		/* second finger on the map while the first one drags: pinch from now
-		   on, which also means this touch can never close the page */
+		/* second finger while the first one drags: pinch from now on */
 		if (slot == 1 && m_mapDown[0] && m_mapDragSlot == 0)
 		{
 			m_mapPinch = FingerDistance(m_mapFinger[0], m_mapFinger[1]);
 			m_mapDragSlot = -1;
-			m_mapMoved = true;
 			return;
 		}
 
 		if (slot == 0 && m_mapDragSlot < 0)
 		{
-			m_mapMoved = false;
 			m_mapLast = pos;
-			m_mapDragSlot = inMap ? slot : -1;
+			m_mapDragSlot = slot;
 		}
 
 		return;
@@ -517,33 +447,28 @@ void PauseMenu::mapTouch(int id, TouchType type, const ImVec2& pos)
 
 			if (dist > 1.0f)
 			{
-				ImVec2 mid((m_mapFinger[0].x + m_mapFinger[1].x) * 0.5f,
-					(m_mapFinger[0].y + m_mapFinger[1].y) * 0.5f);
-
-				zoomAt(m_mapZoom * (dist / m_mapPinch), mid);
+				/* fingers apart means closer in, the same ratio the engine
+				   applies to its own pinch */
+				mapScaleZoom(dist / m_mapPinch);
 				m_mapPinch = dist;
 			}
 
-			m_mapMoved = true;
 			return;
 		}
 
 		if (m_mapDragSlot != slot) return;
 
-		float dx = pos.x - m_mapLast.x;
-		float dy = pos.y - m_mapLast.y;
+		ImVec2 delta(pos.x - m_mapLast.x, pos.y - m_mapLast.y);
 		m_mapLast = pos;
 
-		/* the touch hook reports one pointer at a time, so a finger landing
-		   elsewhere arrives as one long jump; drop it instead of throwing
-		   the view across the island */
-		if (dx > side * 0.5f || dx < -side * 0.5f ||
-			dy > side * 0.5f || dy < -side * 0.5f)
+		/* the hook reports one pointer at a time, so a finger landing
+		   elsewhere arrives as one long jump; drop it instead of throwing the
+		   view across the island */
+		if (delta.x > size().x * 0.5f || delta.x < -size().x * 0.5f ||
+			delta.y > size().y * 0.5f || delta.y < -size().y * 0.5f)
 			return;
 
-		if (dx != 0.0f || dy != 0.0f) m_mapMoved = true;
-
-		panMap(dx / (side * m_mapZoom), dy / (side * m_mapZoom));
+		mapPan(delta);
 		return;
 	}
 
@@ -561,10 +486,10 @@ void PauseMenu::mapTouch(int id, TouchType type, const ImVec2& pos)
 		switch (m_mapButton[slot])
 		{
 		case MAP_BTN_IN:
-			if (onPlus) setMapZoom(m_mapZoom * MAP_ZOOM_STEP);
+			if (onPlus) mapScaleZoom(MAP_ZOOM_STEP);
 			break;
 		case MAP_BTN_OUT:
-			if (onMinus) setMapZoom(m_mapZoom / MAP_ZOOM_STEP);
+			if (onMinus) mapScaleZoom(1.0f / MAP_ZOOM_STEP);
 			break;
 		case MAP_BTN_BACK:
 			if (onBack) m_page = PAGE_HOME;
@@ -572,7 +497,6 @@ void PauseMenu::mapTouch(int id, TouchType type, const ImVec2& pos)
 		}
 
 		m_mapButton[slot] = MAP_BTN_NONE;
-		if (!m_mapDown[0] && !m_mapDown[1]) m_mapMoved = false;
 		return;
 	}
 
@@ -595,11 +519,9 @@ void PauseMenu::mapTouch(int id, TouchType type, const ImVec2& pos)
 		return;
 	}
 
-	/* last finger up: a tap on the dark border leaves the map page */
-	if (!m_mapMoved && !inMap) m_page = PAGE_HOME;
-
+	/* last finger up: only the back button leaves the map, everything else is
+	   the map's own surface */
 	m_mapDragSlot = -1;
-	m_mapMoved = false;
 	m_mapPinch = 0.0f;
 }
 
@@ -766,99 +688,42 @@ void PauseMenu::drawSettings(ImGuiRenderer* renderer)
 
 void PauseMenu::drawMap(ImGuiRenderer* renderer)
 {
+	/* This page is the engine's own map screen. Menu_MapUpdate streams the 144
+	   radar sections around the centre and Menu_MapRender draws them straight
+	   to the screen, so both have to run here - and the draw has to happen
+	   before anything ImGui queues for this frame. */
+	void** slot = MapWidgetSlot();
+	void* widget = slot ? *slot : nullptr;
+	if (slot) *slot = nullptr;
+
+	MapUpdate(CTimer::GetTimeStepInSeconds());
+	MapRender();
+
+	if (slot) *slot = widget;
+
 	ImVec2 screen = size();
 
-	renderer->drawRect(ImVec2(0.0f, 0.0f), screen, ImColor(4, 8, 18, 240), true);
+	/* zoom, bottom right. The engine's own map draws the same pair, but its
+	   buttons are hidden on this client, so this page draws and drives them */
+	ImVec2 plus, minus;
+	float box;
+	mapZoomButtons(plus, minus, box);
 
-	ImVec2 origin;
-	float side;
-	mapRect(origin, side);
+	ImVec2 buttons[2] = { plus, minus };
+	const char* glyphs[2] = { "+", "-" };
 
-	ImVec2 end = origin + ImVec2(side, side);
-
-	if (s_bMapReady)
+	for (int i = 0; i < 2; i++)
 	{
-		/* the window shows 1/zoom of the island: at zoom 1 the whole square,
-		   which is what the front end map shows before the player pinches */
-		float span = side * m_mapZoom;
-		float tile = span / (float)MAP_TILES;
-		ImVec2 topLeft(origin.x + side * 0.5f - m_mapCenter.x * span,
-			origin.y + side * 0.5f - m_mapCenter.y * span);
+		renderer->drawRect(buttons[i], buttons[i] + ImVec2(box, box),
+			ImColor(10, 20, 40, 210), true, 1.0f, pUI->ScaleY(14.0f));
+		renderer->drawRect(buttons[i], buttons[i] + ImVec2(box, box),
+			ImColor(120, 165, 255, 130), false, pUI->ScaleY(2.0f), pUI->ScaleY(14.0f));
 
-		renderer->pushClipRect(origin, end);
-
-		for (int y = 0; y < MAP_TILES; y++)
-		{
-			/* the engine draws its own map screen the same way: texture index
-			   x + y*12, row 0 on top, so laying rows out downward matches it */
-			for (int x = 0; x < MAP_TILES; x++)
-			{
-				RwTexture* tex = s_mapTiles[y * MAP_TILES + x];
-				if (!tex || !tex->raster) continue;
-
-				ImVec2 a(topLeft.x + tile * x, topLeft.y + tile * y);
-				if (a.x + tile < origin.x || a.y + tile < origin.y) continue;
-				if (a.x > end.x || a.y > end.y) continue;
-
-				renderer->drawImage(a, a + ImVec2(tile, tile), (ImTextureID)tex->raster);
-			}
-		}
-
-		renderer->popClipRect();
-
-		ImVec2 me;
-		if (PlayerMapPoint(me))
-		{
-			float dot = pUI->ScaleY(26.0f);
-			ImVec2 dotPos(topLeft.x + span * me.x - dot * 0.5f,
-				topLeft.y + span * me.y - dot * 0.5f);
-
-			/* the marker sits outside the clip, so keep it off once the view
-			   has been panned away from the player */
-			if (dotPos.x + dot > origin.x && dotPos.x < end.x &&
-				dotPos.y + dot > origin.y && dotPos.y < end.y)
-			{
-				renderer->drawRect(dotPos, dotPos + ImVec2(dot, dot),
-					ImColor(255, 70, 70, 255), true, 1.0f, dot * 0.5f);
-				renderer->drawRect(dotPos, dotPos + ImVec2(dot, dot),
-					ImColor(255, 255, 255, 210), false, pUI->ScaleY(3.0f), dot * 0.5f);
-			}
-		}
-
-		renderer->drawRect(origin, end, ImColor(120, 165, 255, 80), false, pUI->ScaleY(2.0f));
-
-		/* zoom buttons, bottom right of the map square */
-		ImVec2 plus, minus;
-		float box;
-		mapZoomButtons(plus, minus, box);
-
-		ImVec2 buttons[2] = { plus, minus };
-		const char* glyphs[2] = { "+", "-" };
-
-		for (int i = 0; i < 2; i++)
-		{
-			renderer->drawRect(buttons[i], buttons[i] + ImVec2(box, box),
-				ImColor(10, 20, 40, 210), true, 1.0f, pUI->ScaleY(14.0f));
-			renderer->drawRect(buttons[i], buttons[i] + ImVec2(box, box),
-				ImColor(120, 165, 255, 130), false, pUI->ScaleY(2.0f), pUI->ScaleY(14.0f));
-
-			float font = pUI->ScaleY(54.0f);
-			ImVec2 glyphSize = renderer->calculateTextSize(glyphs[i], font);
-			renderer->drawText(buttons[i] + ImVec2((box - glyphSize.x) * 0.5f,
-				(box - font) * 0.5f), ImColor(235, 242, 255, 240), glyphs[i], false, font);
-		}
+		float font = pUI->ScaleY(54.0f);
+		ImVec2 glyphSize = renderer->calculateTextSize(glyphs[i], font);
+		renderer->drawText(buttons[i] + ImVec2((box - glyphSize.x) * 0.5f,
+			(box - font) * 0.5f), ImColor(235, 242, 255, 240), glyphs[i], false, font);
 	}
-	else
-	{
-		const char* msg = "Peta tidak tersedia di data game ini";
-		float font = pUI->ScaleY(34.0f);
-		ImVec2 msgSize = renderer->calculateTextSize(msg, font);
-		renderer->drawText(ImVec2((screen.x - msgSize.x) * 0.5f, (screen.y - font) * 0.5f),
-			ImColor(200, 210, 230, 230), msg, false, font);
-	}
-
-	renderer->drawText(ImVec2(pUI->ScaleX(48.0f), pUI->ScaleY(40.0f)),
-		ImColor(255, 255, 255, 255), "PETA SAN ANDREAS", false, pUI->ScaleY(46.0f));
 
 	/* back button, top right, like the engine's own map screen */
 	ImVec2 back, backBox;
@@ -880,7 +745,7 @@ void PauseMenu::drawMap(ImGuiRenderer* renderer)
 	const char* hint = "Cubit atau tombol +/- untuk zoom, geser untuk pindah";
 	float hintFont = pUI->ScaleY(28.0f);
 	ImVec2 hintSize = renderer->calculateTextSize(hint, hintFont);
-	renderer->drawText(ImVec2((screen.x - hintSize.x) * 0.5f, origin.y + side + pUI->ScaleY(22.0f)),
+	renderer->drawText(ImVec2((screen.x - hintSize.x) * 0.5f, screen.y - pUI->ScaleY(56.0f)),
 		ImColor(160, 185, 225, 220), hint, false, hintFont);
 }
 

@@ -49,24 +49,17 @@ private:
 	void drawSettings(ImGuiRenderer* renderer);
 	void drawMap(ImGuiRenderer* renderer);
 
-	/* map page geometry, zoom and pan */
-	void mapRect(ImVec2& origin, float& side);
+	/* map page geometry; the view itself is the engine's front end state */
 	void mapZoomButtons(ImVec2& plus, ImVec2& minus, float& box);
 	void mapBackButton(ImVec2& pos, ImVec2& box);
-	void setMapZoom(float zoom);
-	void zoomAt(float zoom, const ImVec2& anchor);
-	void panMap(float dx, float dy);
-	void clampMapCenter();
+	void mapPan(const ImVec2& delta);
+	void mapScaleZoom(float factor);
+	void clampMapCentre();
 
 	Page m_page;
 	int m_iPressedRow;
 
-	/* m_mapCenter is a point in normalised world coordinates, 0..1 across the
-	   6000x6000 island square; zoom 1 shows the whole island */
-	ImVec2 m_mapCenter;
-	float m_mapZoom;
 	ImVec2 m_mapLast;
-	bool m_mapMoved;
 
 	/* two finger slots for the pinch. Each slot remembers the button it landed
 	   on, and m_mapDragSlot says which finger currently pans the map (-1 none). */
