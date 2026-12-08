@@ -119,17 +119,19 @@ public final class SrpRemoteManifest {
         out.announcement = (raw.announcement != null && raw.announcement.enabled) ? raw.announcement : rel.announcement;
         out.modelCache = (raw.modelCache != null) ? raw.modelCache : rel.modelCache;
 
-        // For APK metadata, pick whichever has the higher versionCode/semver; on ties prefer rel because CI populates sha256 there.
-        int codeRel = (rel.apk != null) ? rel.apk.versionCode : 0;
-        int codeRaw = (raw.apk != null) ? raw.apk.versionCode : 0;
-        if (codeRaw > codeRel) {
-            out.apk = raw.apk;
-        } else if (codeRel > codeRaw) {
-            out.apk = rel.apk;
-        } else if (rel.apk != null && raw.apk != null && compareSemver(raw.apk.version, rel.apk.version) > 0) {
-            out.apk = raw.apk;
-        } else {
-            out.apk = rel.apk != null ? rel.apk : raw.apk;
+        // For APK metadata, use the latest published release: it is the only APK that
+        // is guaranteed to exist, and CI already wrote its real sha256 there. main
+        // can be bumped a few minutes before the tag build finishes, and
+        // releases/latest would then hand back the previous APK: the update
+        // installs nothing and prompts again on every launch.
+        out.apk = rel.apk != null ? rel.apk : raw.apk;
+
+        // Pin to the tag of the version being offered, so the download can never
+        // resolve to a different build than the one advertised.
+        if (out.apk != null && !out.apk.version.isEmpty()) {
+            out.apk.downloadUrl = "https://github.com/" + SrpConfig.GITHUB_MOBILE_REPO
+                    + "/releases/download/v" + out.apk.version.replaceFirst("^[vV]", "")
+                    + "/SearchRoleplayMobile.apk";
         }
         return out;
     }
