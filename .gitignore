@@ -20,3 +20,7 @@ app/src/main/jniLibs/arm64-v8a/libOpenAL64.so
 app/release/
 release_out/
 
+# model cache build inputs/outputs (412 MB of models, rebuilt locally)
+model_cache/
+dist/
+

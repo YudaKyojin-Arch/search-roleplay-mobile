@@ -24,14 +24,14 @@ public final class SrpConfig {
     public static final String DEFAULT_WEBSITE_URL = "https://searchrp.netlify.app/";
     public static final String DEFAULT_DATA_URL = "https://drive.google.com/file/d/1Ayv5SVww8AS_2PrG9popALZLexgXn9ZJ/view?usp=drive_link";
     public static final String DEFAULT_MODEL_CACHE_MANIFEST_URL =
-            "https://raw.githubusercontent.com/YudaKyojin-Arch/search-roleplay-launcher/main/cache_manifest.json";
+            "https://github.com/YudaKyojin-Arch/search-roleplay-mobile/releases/download/cache-v1/cache_manifest.json";
     public static final String DEFAULT_MODEL_CACHE_FALLBACK_MANIFEST_URL =
-            "https://github.com/YudaKyojin-Arch/search-roleplay-launcher/releases/download/cache-v1/cache_manifest.json";
+            "https://github.com/YudaKyojin-Arch/search-roleplay-mobile/releases/download/cache-v1/cache_manifest.json";
     public static final String DEFAULT_MODEL_CACHE_ZIP_URL =
-            "https://github.com/YudaKyojin-Arch/search-roleplay-launcher/releases/download/cache-v1/SearchRP_ModelCache.zip";
+            "https://github.com/YudaKyojin-Arch/search-roleplay-mobile/releases/download/cache-v1/SearchRP_ModelCache.zip";
     public static final String DEFAULT_MODEL_CACHE_SHA256 =
-            "cdc7fdada9c703b8dcf697562ca9145091d7da7521ea8e2d85b6cbc79fb3da37";
-    public static final String DEFAULT_MODEL_CACHE_VERSION = "1";
+            "d501e6e0626b07fb9547a608f7acfdbc5c4fead479d8861b923cee416aac37f7";
+    public static final String DEFAULT_MODEL_CACHE_VERSION = "2";
 
     public static final String GITHUB_MOBILE_REPO = "YudaKyojin-Arch/search-roleplay-mobile";
     public static final String MANIFEST_MOBILE_RAW =

@@ -18,14 +18,14 @@
     "website_url": "https://searchrp.netlify.app/",
     "android_data_url": "https://drive.google.com/file/d/1Ayv5SVww8AS_2PrG9popALZLexgXn9ZJ/view?usp=drive_link",
     "model_cache": {
-      "enabled": false,
-      "version": "1",
-      "manifest_url": "https://raw.githubusercontent.com/YudaKyojin-Arch/search-roleplay-launcher/main/cache_manifest.json",
-      "zip_url": "https://github.com/YudaKyojin-Arch/search-roleplay-launcher/releases/download/cache-v1/SearchRP_ModelCache.zip",
-      "zip_sha256": "cdc7fdada9c703b8dcf697562ca9145091d7da7521ea8e2d85b6cbc79fb3da37",
-      "zip_size": 95001561,
-      "file_count": 335,
-      "total_bytes": 397902579
+      "enabled": true,
+      "version": "2",
+      "manifest_url": "https://github.com/YudaKyojin-Arch/search-roleplay-mobile/releases/download/cache-v1/cache_manifest.json",
+      "zip_url": "https://github.com/YudaKyojin-Arch/search-roleplay-mobile/releases/download/cache-v1/SearchRP_ModelCache.zip",
+      "zip_sha256": "d501e6e0626b07fb9547a608f7acfdbc5c4fead479d8861b923cee416aac37f7",
+      "zip_size": 95992774,
+      "file_count": 337,
+      "total_bytes": 391532910
     },
     "announcement": {
       "enabled": false,
