@@ -4,10 +4,11 @@
     "version": "1.0.27",
     "version_code": 127,
     "mandatory": true,
-    "download_url": "https://github.com/YudaKyojin-Arch/search-roleplay-mobile/releases/latest/download/SearchRoleplayMobile.apk",
-    "sha256": "",
+    "download_url": "https://github.com/YudaKyojin-Arch/search-roleplay-mobile/releases/download/v1.0.27/SearchRoleplayMobile.apk",
+    "sha256": "9d42ebd53ba231ca7769de41c902199c0092265930b9fb300e5bcdb45a351a15",
     "changelog": [
-      "Map: reverted to the 1.0.25 view, which matched the original game (opens over the whole island at the engine's own 300-1100 zoom range)",
+      "Update: installing this build ends the update prompt that kept reappearing",
+      "Map: restored the 1.0.25 view that matched the original game (whole island at the engine's own 300-1100 zoom range)",
       "Map: opening the page still does not freeze the client"
     ]
   },
