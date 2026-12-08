@@ -18,7 +18,7 @@ extern CJavaWrapper* pJavaWrapper;
 extern CSettings* pSettings;
 
 /* shortcut: app version is duplicated from app/build.gradle, bump both together */
-#define SRP_MOBILE_VERSION "1.0.24"
+#define SRP_MOBILE_VERSION "1.0.25"
 
 #define ROW_COUNT 4
 #define SETTINGS_ROW_COUNT 6
@@ -61,6 +61,17 @@ static float* MapZoom()
 
 static float* MapCentreX() { return MapZoom() + 1; }
 static float* MapCentreY() { return MapZoom() + 2; }
+
+/* gMobileMenu+0x8d is the engine's "map screen is up" flag (armv7 +0x6d).
+   Menu_MapUpdate ends in TextureDatabaseRuntime::UpdateStreaming(dt*2,
+   flush = flag == 0), and a flush loads the whole queue in one frame. The
+   engine only ever calls it with the flag up, so this page has to raise it
+   around its own calls or the first Menu_MapUpdate(0) inside
+   Menu_MapInitPause stalls the client. */
+static unsigned char* MapOpenFlag()
+{
+	return (unsigned char*)(g_libGTASA + (VER_x32 ? 0x6E0074 : 0x8BE780) + (VER_x32 ? 0x6D : 0x8D));
+}
 
 /* the island square the engine's map works in, and the zoom range MapUpdate
    clamps to */
@@ -231,7 +242,13 @@ void PauseMenu::openPage(Page page)
 	/* the map has to know the zoom before it recentres, it reads it to decide
 	   how far the centre may move */
 	*MapZoom() = MAP_ZOOM_MIN;
+
+	/* Menu_MapInitPause calls Menu_MapUpdate(0) itself; without the map flag
+	   that first update flushes the streaming queue in one go */
+	unsigned char mapOpen = *MapOpenFlag();
+	*MapOpenFlag() = 1;
 	MapInitPause();
+	*MapOpenFlag() = mapOpen;
 
 	m_mapDown[0] = false;
 	m_mapDown[1] = false;
@@ -324,10 +341,9 @@ void PauseMenu::mapZoomButtons(ImVec2& plus, ImVec2& minus, float& box)
 
 void PauseMenu::mapBackButton(ImVec2& pos, ImVec2& box)
 {
-	ImVec2 screen = size();
-
+	/* top left, like the front end's own map screen */
 	box = ImVec2(pUI->ScaleX(240.0f), pUI->ScaleY(80.0f));
-	pos = ImVec2(screen.x - box.x - pUI->ScaleX(48.0f), pUI->ScaleY(28.0f));
+	pos = ImVec2(pUI->ScaleX(48.0f), pUI->ScaleY(28.0f));
 }
 
 /* Same clamp Menu_MapInitPause applies: the visible half width is the zoom
@@ -696,15 +712,21 @@ void PauseMenu::drawMap(ImGuiRenderer* renderer)
 	void* widget = slot ? *slot : nullptr;
 	if (slot) *slot = nullptr;
 
+	/* see MapOpenFlag(): without the flag Menu_MapUpdate flushes the whole
+	   streaming queue in one go, inside this render pass */
+	unsigned char mapOpen = *MapOpenFlag();
+	*MapOpenFlag() = 1;
+
 	MapUpdate(CTimer::GetTimeStepInSeconds());
 	MapRender();
+
+	*MapOpenFlag() = mapOpen;
 
 	if (slot) *slot = widget;
 
 	ImVec2 screen = size();
 
-	/* zoom, bottom right. The engine's own map draws the same pair, but its
-	   buttons are hidden on this client, so this page draws and drives them */
+	/* zoom, bottom right, drawn and driven by this page */
 	ImVec2 plus, minus;
 	float box;
 	mapZoomButtons(plus, minus, box);
@@ -725,7 +747,7 @@ void PauseMenu::drawMap(ImGuiRenderer* renderer)
 			(box - font) * 0.5f), ImColor(235, 242, 255, 240), glyphs[i], false, font);
 	}
 
-	/* back button, top right, like the engine's own map screen */
+	/* back button, top left, like the engine's own map screen */
 	ImVec2 back, backBox;
 	mapBackButton(back, backBox);
 
@@ -735,14 +757,14 @@ void PauseMenu::drawMap(ImGuiRenderer* renderer)
 		false, pUI->ScaleY(2.0f), pUI->ScaleY(18.0f));
 
 	{
-		const char* label = "< Kembali";
+		const char* label = "Close";
 		float font = pUI->ScaleY(34.0f);
 		ImVec2 labelSize = renderer->calculateTextSize(label, font);
 		renderer->drawText(back + ImVec2((backBox.x - labelSize.x) * 0.5f,
 			(backBox.y - font) * 0.5f), ImColor(235, 242, 255, 240), label, false, font);
 	}
 
-	const char* hint = "Cubit atau tombol +/- untuk zoom, geser untuk pindah";
+	const char* hint = "Pinch or +/- to zoom, drag to move";
 	float hintFont = pUI->ScaleY(28.0f);
 	ImVec2 hintSize = renderer->calculateTextSize(hint, hintFont);
 	renderer->drawText(ImVec2((screen.x - hintSize.x) * 0.5f, screen.y - pUI->ScaleY(56.0f)),
