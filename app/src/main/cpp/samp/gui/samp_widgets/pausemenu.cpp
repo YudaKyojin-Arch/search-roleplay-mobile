@@ -18,7 +18,7 @@ extern CJavaWrapper* pJavaWrapper;
 extern CSettings* pSettings;
 
 /* shortcut: app version is duplicated from app/build.gradle, bump both together */
-#define SRP_MOBILE_VERSION "1.0.25"
+#define SRP_MOBILE_VERSION "1.0.27"
 
 #define ROW_COUNT 4
 #define SETTINGS_ROW_COUNT 6
@@ -73,33 +73,13 @@ static unsigned char* MapOpenFlag()
 	return (unsigned char*)(g_libGTASA + (VER_x32 ? 0x6E0074 : 0x8BE780) + (VER_x32 ? 0x6D : 0x8D));
 }
 
-/* Menu_MapRender draws centre +- zoom, so zoom is the visible half span and
-   224 (half the island height, 448) is already the whole map; the engine's own
-   300..1100 has no valid centre and opens miles away. Kept under 224. */
+/* the island square the engine's map works in, and the zoom range MapUpdate
+   clamps to */
 #define MAP_WIDTH 640.0f
 #define MAP_HEIGHT 448.0f
-#define MAP_ZOOM_MIN 110.0f
-#define MAP_ZOOM_MAX 224.0f
-#define MAP_ZOOM_INIT 150.0f
+#define MAP_ZOOM_MIN 300.0f
+#define MAP_ZOOM_MAX 1100.0f
 #define MAP_ZOOM_STEP 1.35f
-
-/* NaN fails every comparison below, so it lands on the fallbacks too. */
-static void SanitizeMapState()
-{
-	float z = *MapZoom();
-
-	if (!(z >= MAP_ZOOM_MIN && z <= MAP_ZOOM_MAX)) z = MAP_ZOOM_INIT;
-	*MapZoom() = z;
-
-	float x = *MapCentreX();
-	float y = *MapCentreY();
-
-	if (!(x >= z && x <= MAP_WIDTH - z)) x = MAP_WIDTH * 0.5f;
-	if (!(y >= z && y <= MAP_HEIGHT - z)) y = MAP_HEIGHT * 0.5f;
-
-	*MapCentreX() = x;
-	*MapCentreY() = y;
-}
 
 /* Menu_MapRender stretches m_pWidgets[WIDGET_MAP] to the whole screen and
    nothing ever shrinks it back, which would leave an invisible blocker over
@@ -261,14 +241,13 @@ void PauseMenu::openPage(Page page)
 
 	/* the map has to know the zoom before it recentres, it reads it to decide
 	   how far the centre may move */
-	*MapZoom() = MAP_ZOOM_INIT;
+	*MapZoom() = MAP_ZOOM_MIN;
 
 	/* Menu_MapInitPause calls Menu_MapUpdate(0) itself; without the map flag
 	   that first update flushes the streaming queue in one go */
 	unsigned char mapOpen = *MapOpenFlag();
 	*MapOpenFlag() = 1;
 	MapInitPause();
-	SanitizeMapState();
 	*MapOpenFlag() = mapOpen;
 
 	m_mapDown[0] = false;
@@ -367,18 +346,35 @@ void PauseMenu::mapBackButton(ImVec2& pos, ImVec2& box)
 	pos = ImVec2(pUI->ScaleX(48.0f), pUI->ScaleY(28.0f));
 }
 
-/* Menu_MapUpdate pulls the centre back so that centre +- zoom stays on the
-   640x448 canvas; the zoom cap keeps that window non-empty. Same box is
-   re-applied here so a drag can never leave the island between frames. */
+/* Same clamp Menu_MapInitPause applies: the visible half width is the zoom
+   itself on a square-ish screen, more when the screen is wider than 1.8:1,
+   and the whole canvas is 640x448 map units. */
 void PauseMenu::clampMapCentre()
 {
-	SanitizeMapState();
+	float zoom = *MapZoom();
+	float w = (float)RsGlobal->maximumWidth;
+	float h = (float)RsGlobal->maximumHeight;
+	float spanX = (w / h > 1.8f) ? zoom : zoom * w / h;
+
+	float x = *MapCentreX();
+	if (x - zoom > 0.0f) x = zoom;
+	if (x + spanX < MAP_WIDTH) x = MAP_WIDTH - spanX;
+	*MapCentreX() = x;
+
+	float y = *MapCentreY();
+	if (y - zoom > 0.0f) y = zoom;
+	if (y + zoom < MAP_HEIGHT) y = MAP_HEIGHT - zoom;
+	*MapCentreY() = y;
 }
 
-/* drag one pixel -> 448/H map units, the same factor Menu_MapUpdate uses, so
-   the map follows the finger on both axes; the clamp then stops it at the edge */
+/* The engine re-derives the visible span from the zoom every frame and pulls
+   the centre back onto the canvas in Menu_MapUpdate, so the same clamp runs
+   here to keep the values sane between frames. */
 void PauseMenu::mapPan(const ImVec2& delta)
 {
+	/* Menu_MapUpdate's own drag converts one pixel to 448/H world units and
+	   adds it to the centre, so the map follows the finger on both axes. That
+	   factor is zoom-independent in the engine, mirrored here unchanged. */
 	float perPixel = MAP_HEIGHT / (float)RsGlobal->maximumHeight;
 
 	*MapCentreX() += delta.x * perPixel;
@@ -386,21 +382,18 @@ void PauseMenu::mapPan(const ImVec2& delta)
 	clampMapCentre();
 }
 
-/* Zoom is the engine's own scale and it is the half span the renderer draws
-   around the centre, so a bigger number is farther away: zooming in divides. */
+/* Zoom is the engine's own scale: Menu_MapRender draws each radar section
+   H*zoom/2240 pixels deep, so a bigger number is closer in. Menu_MapUpdate
+   clamps it to 300..1100 and its pinch multiplies the zoom by the ratio of the
+   finger distances, which is exactly the factor this takes. */
 void PauseMenu::mapScaleZoom(float factor)
 {
-	if (!(factor > 0.0f)) return;
-
 	float next = *MapZoom() * factor;
-
-	if (!(next > 0.0f)) return;
 
 	if (next < MAP_ZOOM_MIN) next = MAP_ZOOM_MIN;
 	if (next > MAP_ZOOM_MAX) next = MAP_ZOOM_MAX;
 
 	*MapZoom() = next;
-	clampMapCentre();
 }
 
 void PauseMenu::mapTouch(int id, TouchType type, const ImVec2& pos)
@@ -470,9 +463,9 @@ void PauseMenu::mapTouch(int id, TouchType type, const ImVec2& pos)
 
 			if (dist > 1.0f)
 			{
-				/* fingers apart means closer in, and the zoom is the visible
-				   half span, so the ratio is applied inverted */
-				mapScaleZoom(m_mapPinch / dist);
+				/* fingers apart means closer in, the same ratio the engine
+				   applies to its own pinch */
+				mapScaleZoom(dist / m_mapPinch);
 				m_mapPinch = dist;
 			}
 
@@ -509,11 +502,10 @@ void PauseMenu::mapTouch(int id, TouchType type, const ImVec2& pos)
 		switch (m_mapButton[slot])
 		{
 		case MAP_BTN_IN:
-			/* zoom is the visible half span, so zooming in shrinks it */
-			if (onPlus) mapScaleZoom(1.0f / MAP_ZOOM_STEP);
+			if (onPlus) mapScaleZoom(MAP_ZOOM_STEP);
 			break;
 		case MAP_BTN_OUT:
-			if (onMinus) mapScaleZoom(MAP_ZOOM_STEP);
+			if (onMinus) mapScaleZoom(1.0f / MAP_ZOOM_STEP);
 			break;
 		case MAP_BTN_BACK:
 			if (onBack) m_page = PAGE_HOME;
@@ -725,15 +717,7 @@ void PauseMenu::drawMap(ImGuiRenderer* renderer)
 	unsigned char mapOpen = *MapOpenFlag();
 	*MapOpenFlag() = 1;
 
-	/* Menu_MapUpdate feeds this dt straight to UpdateStreaming(dt*2), so a
-	   stalled frame must not hand it a huge budget (NaN lands on the min) */
-	float dt = CTimer::GetTimeStepInSeconds();
-	if (!(dt > 0.001f)) dt = 0.001f;
-	if (dt > 0.1f) dt = 0.1f;
-
-	SanitizeMapState();
-	MapUpdate(dt);
-	SanitizeMapState();
+	MapUpdate(CTimer::GetTimeStepInSeconds());
 	MapRender();
 
 	*MapOpenFlag() = mapOpen;

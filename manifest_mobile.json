@@ -1,15 +1,14 @@
 {
   "schema_version": 1,
   "apk": {
-    "version": "1.0.26",
-    "version_code": 126,
+    "version": "1.0.27",
+    "version_code": 127,
     "mandatory": true,
     "download_url": "https://github.com/YudaKyojin-Arch/search-roleplay-mobile/releases/latest/download/SearchRoleplayMobile.apk",
     "sha256": "",
     "changelog": [
-      "Map: opening the page no longer freezes the client",
-      "Map: view opens closer and stays inside the island instead of far away and off-centre",
-      "Map: pinch and +/- now zoom the right way, with NaN/edge guards on zoom and centre"
+      "Map: reverted to the 1.0.25 view, which matched the original game (opens over the whole island at the engine's own 300-1100 zoom range)",
+      "Map: opening the page still does not freeze the client"
     ]
   },
   "remote_config": {
