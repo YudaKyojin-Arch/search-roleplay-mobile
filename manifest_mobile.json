@@ -18,7 +18,7 @@
     "website_url": "https://searchrp.netlify.app/",
     "android_data_url": "https://drive.google.com/file/d/1Ayv5SVww8AS_2PrG9popALZLexgXn9ZJ/view?usp=drive_link",
     "model_cache": {
-      "enabled": true,
+      "enabled": false,
       "version": "1",
       "manifest_url": "https://raw.githubusercontent.com/YudaKyojin-Arch/search-roleplay-launcher/main/cache_manifest.json",
       "zip_url": "https://github.com/YudaKyojin-Arch/search-roleplay-launcher/releases/download/cache-v1/SearchRP_ModelCache.zip",
